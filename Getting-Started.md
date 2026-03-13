@@ -1,0 +1,121 @@
+# Getting Started
+
+## Installation
+
+Choose one method:
+
+**Homebrew (macOS/Linux):**
+```bash
+brew tap MikkoParkkola/tap
+brew install mcp-gateway
+```
+
+**Cargo:**
+```bash
+cargo install mcp-gateway
+```
+
+**Docker:**
+```bash
+docker run -v /path/to/servers.yaml:/config.yaml \
+  ghcr.io/mikkoparkkola/mcp-gateway:latest \
+  --config /config.yaml
+```
+
+**Binary (from GitHub Releases):**
+```bash
+# macOS ARM64
+curl -L https://github.com/MikkoParkkola/mcp-gateway/releases/latest/download/mcp-gateway-darwin-arm64 -o mcp-gateway
+chmod +x mcp-gateway
+```
+
+## Create a Configuration File
+
+Create `servers.yaml`:
+
+```yaml
+server:
+  port: 39400
+
+meta_mcp:
+  enabled: true
+
+failsafe:
+  circuit_breaker:
+    enabled: true
+    failure_threshold: 5
+  retry:
+    enabled: true
+    max_attempts: 3
+
+backends:
+  tavily:
+    command: "npx -y @anthropic/mcp-server-tavily"
+    description: "Web search"
+    env:
+      TAVILY_API_KEY: "${TAVILY_API_KEY}"
+
+  context7:
+    http_url: "http://localhost:8080/mcp"
+    description: "Documentation lookup"
+```
+
+Or generate one automatically:
+
+```bash
+mcp-gateway init --output gateway.yaml
+```
+
+## Start the Gateway
+
+```bash
+# Basic start
+mcp-gateway --config servers.yaml
+
+# With a custom port
+mcp-gateway --config servers.yaml --port 8080
+
+# With debug logging
+mcp-gateway --config servers.yaml --log-level debug
+```
+
+## Connect Your AI Client
+
+Point your MCP client to the gateway endpoint:
+
+```json
+{
+  "mcpServers": {
+    "gateway": {
+      "type": "http",
+      "url": "http://localhost:39400/mcp"
+    }
+  }
+}
+```
+
+The AI now has access to 4 meta-tools:
+
+| Meta-Tool | Purpose |
+|-----------|---------|
+| `gateway_list_servers` | List available backends |
+| `gateway_list_tools` | List tools from a specific backend |
+| `gateway_search_tools` | Search tools by keyword across all backends |
+| `gateway_invoke` | Invoke any tool on any backend |
+
+## Verify It Works
+
+Check the health endpoint:
+
+```bash
+curl http://localhost:39400/health | jq .
+```
+
+Open the web dashboard at [http://localhost:39400/ui](http://localhost:39400/ui).
+
+## Next Steps
+
+- [[Configuration]] -- Full config reference
+- [[Capabilities]] -- Add REST APIs as tools via YAML
+- [[Security]] -- Set up authentication
+- [[Deployment]] -- Production deployment guide

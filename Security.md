@@ -1,0 +1,165 @@
+# Security
+
+## Authentication
+
+Auth is disabled by default for localhost use. Enable it for any networked deployment.
+
+```yaml
+auth:
+  enabled: true
+  bearer_token: "auto"
+  public_paths: ["/health", "/metrics"]
+```
+
+### Bearer Token Options
+
+| Value | Behavior |
+|-------|----------|
+| `"auto"` | Generate a random token (logged at startup) |
+| `"env:VAR_NAME"` | Read from an environment variable |
+| `"literal-value"` | Use a literal string |
+
+### API Keys
+
+For multi-client setups, define API keys with per-client restrictions:
+
+```yaml
+auth:
+  enabled: true
+  api_keys:
+    - key: "env:CLIENT_A_KEY"
+      name: "Client A"
+      rate_limit: 100
+      backends: ["tavily"]
+    - key: "env:CLIENT_B_KEY"
+      name: "Client B"
+      backends: []  # all backends
+```
+
+### Usage
+
+```bash
+curl -H "Authorization: Bearer YOUR_TOKEN" http://localhost:39400/mcp
+```
+
+## Per-Client Tool Scopes
+
+Control which tools each API key can access using allowlists and blocklists:
+
+```yaml
+api_keys:
+  - key: "env:FRONTEND_KEY"
+    name: "Frontend App"
+    allowed_tools:
+      - "search_*"
+      - "read_*"
+      - "tavily:*"
+
+  - key: "env:BOT_KEY"
+    name: "Bot"
+    denied_tools:
+      - "filesystem_*"
+      - "exec_*"
+```
+
+**Pattern Matching:**
+- `"exact_name"` -- exact match
+- `"prefix_*"` -- glob pattern
+- `"server:tool"` -- qualified name
+- `"server:*"` -- all tools on a server
+
+**Precedence:** Global policy denies > per-client `allowed_tools` > per-client `denied_tools` > global default.
+
+## Session Sandboxing
+
+Enforce per-session resource limits and access control. Sandbox profiles are checked on every tool invocation before it reaches the backend.
+
+```yaml
+sandbox:
+  default_profile: strict
+  profiles:
+    permissive:
+      max_calls: 0          # unlimited
+      max_duration: 0        # no timeout
+    strict:
+      max_calls: 50
+      max_duration: 1800     # 30 minutes
+      allowed_backends:
+        - search
+        - knowledge
+      denied_tools:
+        - exec
+        - shell
+      max_payload_bytes: 65536
+```
+
+### Sandbox Limits
+
+| Limit | Description | `0` means |
+|-------|-------------|-----------|
+| `max_calls` | Maximum tool invocations per session | Unlimited |
+| `max_duration` | Wall-clock session timeout (seconds) | No timeout |
+| `allowed_backends` | Backend allowlist (`null` = all) | -- |
+| `denied_tools` | Tool denylist (exact match) | -- |
+| `max_payload_bytes` | Max argument payload size | Unlimited |
+
+### Enforcement
+
+The `SandboxEnforcer` runs checks in order:
+1. Session duration (cheapest, no state mutation)
+2. Backend allowlist
+3. Tool denylist
+4. Payload size
+5. Call quota (atomically incremented on success)
+
+## TLS / mTLS
+
+The gateway includes a built-in certificate manager:
+
+```bash
+# Generate root CA
+mcp-gateway tls init-ca --cn "MCP Gateway Root CA" --out /etc/mcp-gateway/tls
+
+# Issue server certificate
+mcp-gateway tls issue-server \
+  --ca-cert /etc/mcp-gateway/tls/ca.crt --ca-key /etc/mcp-gateway/tls/ca.key \
+  --cn gateway.company.com --san-dns "gateway.company.com,localhost" \
+  --out /etc/mcp-gateway/tls
+
+# Issue client certificate (for mTLS)
+mcp-gateway tls issue-client \
+  --ca-cert /etc/mcp-gateway/tls/ca.crt --ca-key /etc/mcp-gateway/tls/ca.key \
+  --cn "claude-code-agent" --out /etc/mcp-gateway/tls/clients
+```
+
+Enable mTLS in config:
+
+```yaml
+mtls:
+  enabled: true
+  ca_cert: /etc/mcp-gateway/tls/ca.crt
+  server_cert: /etc/mcp-gateway/tls/server.crt
+  server_key: /etc/mcp-gateway/tls/server.key
+  require_client_cert: true
+```
+
+## Secrets Management
+
+Secrets are resolved from OS keychain (macOS Keychain, Linux secret-service) or environment variables. Never store secrets in config files.
+
+```yaml
+# Environment variable
+token: "{env.API_KEY}"
+
+# macOS Keychain / Linux secret-tool
+token: "keychain:my-secret-name"
+```
+
+## Best Practices
+
+1. **Always enable auth** on networked deployments. Default bind (`127.0.0.1`) limits to localhost.
+2. **Use allowlists** for untrusted clients (frontend apps, bots).
+3. **Use sandbox profiles** to limit session scope and prevent abuse.
+4. **Use mTLS** for zero-trust environments.
+5. **Use environment variables** or keychain for secrets, never hardcode them.
+6. **Keep global tool policy enabled**: `security.tool_policy.enabled: true`.
