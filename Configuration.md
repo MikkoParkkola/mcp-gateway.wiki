@@ -146,18 +146,79 @@ Nested values use double underscores: `MCP_GATEWAY_SERVER__PORT=8080` sets `serv
 The gateway watches config files and capability directories for changes:
 
 - **Capability YAML files** are reloaded automatically (~500ms). No restart needed.
-- **Config file changes** are diff-patched in place. Backend additions/removals/modifications apply live.
-- **Server address/port changes** require a manual restart (a warning is logged).
-- **Env files** listed in `env_files:` are also watched and re-expanded on change.
+- **Config file changes** are diff-patched in place. Backend additions/removals/modifications, routing profiles, and surfaced tools apply live.
+- **Reload triggers**: file watcher, `gateway_reload_config` meta-tool call, or `POST /ui/api/reload`.
+- **Reload outcomes**: `gateway_reload_config` and `/ui/api/reload` return `restart_required` for listener changes (e.g. `server.host` / `server.port`).
+- **Env files** listed in `env_files:` are watched; edits to the `env_files` list itself are startup-only and take effect after restart.
+
+### Config Discovery
+
+When `--config` is omitted, the gateway auto-finds `gateway.yaml` or `config.yaml` in:
+1. Current working directory
+2. `~/.config/mcp-gateway/`
+3. `/etc/mcp-gateway/`
+
+## Cost Governance
+
+```yaml
+cost_governance:
+  enabled: true
+  budgets:
+    global:
+      daily_limit: 50.00
+      alert_threshold: 0.8    # 80% triggers alert
+      action: block            # log | notify | block
+    per_key:
+      "Client A":
+        daily_limit: 10.00
+        action: notify
+    per_tool:
+      "tavily_search":
+        daily_limit: 5.00
+        action: block
+```
+
+See [[Cost Governance]] for full documentation.
+
+## Surfaced Tools
+
+Pin high-value backend tools directly in `tools/list` for one-hop invocation:
+
+```yaml
+surfaced_tools:
+  - backend: tavily
+    tool: search
+  - backend: context7
+    tool: resolve-library-id
+```
+
+Surfaced tools respect routing profiles -- blocked backends never leak through surfacing. Collision detection prevents surfaced tool names from shadowing meta-tools.
+
+## Tool Profiles
+
+```yaml
+tool_profiles:
+  enabled: true
+  persist_path: "~/.mcp-gateway/profiles.json"
+```
+
+Tracks per-tool usage analytics: invocation count, latency histograms, error categorization, and usage trends. Data is persisted to disk and exposed via the web dashboard.
 
 ## Feature Flags
+
+All 7 features are compile-time gated with `#[cfg(feature)]`. Disable any with `--no-default-features`.
 
 | Feature | Default | Description |
 |---------|---------|-------------|
 | `webui` | Yes | Embedded web dashboard at `/ui` and `/dashboard` |
 | `metrics` | No | Prometheus metrics endpoint at `/metrics` |
+| `cost-governance` | Yes | Per-tool, per-key, daily budgets. Dashboard at `/ui#costs` |
+| `firewall` | Yes | Security firewall: credential redaction, injection detection |
+| `semantic-search` | Yes | TF-IDF ranked tool search |
+| `tool-profiles` | Yes | Usage analytics per tool |
+| `spec-preview` | No | SEP-1821 filtered `tools/list`, SEP-1862 `tools/resolve`, dynamic promotion |
 
 ```bash
 cargo build --release --features metrics       # Add metrics
-cargo build --release --no-default-features    # Minimal (no web UI)
+cargo build --release --no-default-features    # Minimal (no web UI, no firewall, etc.)
 ```

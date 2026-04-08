@@ -1,5 +1,9 @@
 # MCP Gateway Wiki
 
+[![Capabilities](https://img.shields.io/badge/REST%20capabilities-100%2B-purple.svg)](https://github.com/MikkoParkkola/mcp-gateway/tree/main/capabilities)
+[![Glama](https://glama.ai/mcp/servers/MikkoParkkola/mcp-gateway/badge)](https://glama.ai/mcp/servers/MikkoParkkola/mcp-gateway)
+[![Quality Score](https://glama.ai/mcp/servers/MikkoParkkola/mcp-gateway/badges/score.svg)](https://glama.ai/mcp/servers/MikkoParkkola/mcp-gateway)
+
 **Give your AI access to every tool it needs -- without burning your context window or building MCP servers.**
 
 MCP Gateway sits between your AI client and your tools. Instead of loading hundreds of tool definitions into every request, the AI gets 4 meta-tools and discovers the right one on demand.
@@ -11,10 +15,12 @@ MCP Gateway sits between your AI client and your tools. Instead of loading hundr
 | [[Getting Started]] | Installation, first config, client setup |
 | [[Configuration]] | Full config reference with all options and defaults |
 | [[Capabilities]] | YAML capability system, OpenAPI import, community registry |
+| [[Knowledge Capabilities]] | The `knowledge/` category: weather, academic, reference data |
 | [[Architecture]] | System diagram, module map, data flow |
-| [[Security]] | Authentication, tool scopes, session sandboxing, mTLS |
+| [[Security]] | Authentication, firewall, tool scopes, session sandboxing, mTLS |
+| [[Cost Governance]] | Per-tool, per-key, daily budgets with alert thresholds |
 | [[Webhooks]] | Receive events from GitHub, Linear, Stripe, etc. |
-| [[Web Dashboard]] | Built-in UI at `/ui` and `/dashboard` |
+| [[Web Dashboard]] | Built-in UI at `/ui`, `/dashboard`, and `/ui#costs` |
 | [[Deployment]] | Docker, systemd, TLS, reverse proxy, monitoring |
 | [[Troubleshooting]] | Common issues and debugging tips |
 
@@ -22,15 +28,33 @@ MCP Gateway sits between your AI client and your tools. Instead of loading hundr
 
 | Metric | Value |
 |--------|-------|
+| Built-in capabilities | 100+ across 16 categories |
 | Context token savings | ~97% (4 meta-tools vs hundreds) |
 | Gateway overhead | <2ms per request |
 | Startup time | ~8ms |
-| Binary size | ~7 MB |
-| Starter capabilities | 42 (25 zero-config) |
+| Binary size | ~12-13 MB |
+| Feature flags | 7 (all compile-time gated) |
+| MCP protocol version | 2025-11-25 (latest) |
+
+## What's New (since March 2026)
+
+- **100+ capabilities** across 16 categories (was 42). New categories: knowledge, media, infrastructure, security, search, developer, google, linear, productivity, automation, verification.
+- **Cost Governance** -- per-tool, per-key, daily budgets with log/notify/block thresholds. Dashboard at `/ui#costs`.
+- **Security Firewall** -- credential redaction, prompt injection detection, shell/SQL/path traversal scanning.
+- **Surfaced Tools** -- pin high-value tools directly in `tools/list` for one-hop invocation.
+- **Tool Profiles** -- usage analytics per tool with latency histograms and error trends.
+- **Semantic Search** -- TF-IDF ranked search across all tool names and descriptions.
+- **Tool Annotations** -- MCP 2025-11-25 `readOnlyHint`, `destructiveHint`, `openWorldHint`.
+- **"Did You Mean?"** -- Levenshtein-based typo correction on tool names.
+- **Native stdio transport** -- `mcp-gateway serve --stdio` for direct Claude Code subprocess use.
+- **OpenAPI import** -- `mcp-gateway cap import spec.yaml` to generate capabilities from OpenAPI specs.
+- **Glama.ai registry** -- TDQS quality score badge, author verification metadata.
+- **SEP-1821/1862** (opt-in) -- filtered `tools/list` and deferred `tools/resolve`.
 
 ## Resources
 
 - [GitHub Repository](https://github.com/MikkoParkkola/mcp-gateway)
 - [Changelog](https://github.com/MikkoParkkola/mcp-gateway/blob/main/CHANGELOG.md)
 - [Releases](https://github.com/MikkoParkkola/mcp-gateway/releases)
+- [Glama.ai Server Page](https://glama.ai/mcp/servers/MikkoParkkola/mcp-gateway)
 - [MCP Protocol Specification](https://modelcontextprotocol.io/)

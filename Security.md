@@ -155,11 +155,62 @@ token: "{env.API_KEY}"
 token: "keychain:my-secret-name"
 ```
 
+## Security Firewall
+
+The gateway includes a bidirectional request/response scanning firewall (v2.6.0+). It runs on every tool invocation, inspecting both the arguments sent to backends and the responses returned.
+
+### Credential Redaction
+
+Automatically detects and redacts sensitive patterns in both directions:
+
+- AWS access keys and secret keys
+- GitHub personal access tokens
+- JSON Web Tokens (JWTs)
+- Generic API key patterns
+
+Redacted values are replaced with `[REDACTED]` before reaching the AI client or backend.
+
+### Injection Detection
+
+Scans tool arguments for injection attempts:
+
+- **Prompt injection** -- detects attempts to override system instructions
+- **Shell injection** -- detects shell metacharacters and command chaining
+- **SQL injection** -- detects SQL keywords and union/drop patterns
+- **Path traversal** -- detects `../` sequences and absolute path escapes
+
+### Configuration
+
+```yaml
+firewall:
+  enabled: true
+  redact_credentials: true
+  detect_injections: true
+  audit_log: /var/log/mcp-gateway/firewall.ndjson
+  rules:
+    - tool: "exec_*"
+      block: true
+    - tool: "filesystem_write"
+      scan: [shell, path_traversal]
+```
+
+Per-tool glob rules allow fine-grained control. Audit events are logged in NDJSON format for SIEM integration.
+
+### Performance
+
+Firewall scanning adds less than 1 microsecond per request (measured via Criterion benchmarks).
+
+## Cost Governance
+
+Per-tool, per-key, and global daily budgets prevent runaway spending. See [[Cost Governance]] for full documentation.
+
 ## Best Practices
 
 1. **Always enable auth** on networked deployments. Default bind (`127.0.0.1`) limits to localhost.
-2. **Use allowlists** for untrusted clients (frontend apps, bots).
-3. **Use sandbox profiles** to limit session scope and prevent abuse.
-4. **Use mTLS** for zero-trust environments.
-5. **Use environment variables** or keychain for secrets, never hardcode them.
-6. **Keep global tool policy enabled**: `security.tool_policy.enabled: true`.
+2. **Enable the firewall** for any deployment handling untrusted input. Credential redaction prevents accidental secret leakage.
+3. **Use allowlists** for untrusted clients (frontend apps, bots).
+4. **Use sandbox profiles** to limit session scope and prevent abuse.
+5. **Use cost governance** to set daily budgets and prevent unexpected charges.
+6. **Use mTLS** for zero-trust environments.
+7. **Use environment variables** or keychain for secrets, never hardcode them.
+8. **Keep global tool policy enabled**: `security.tool_policy.enabled: true`.

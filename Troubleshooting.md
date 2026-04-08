@@ -116,11 +116,52 @@ Common issues:
 - Each stdio backend spawns a child process with its own memory footprint
 - For many backends, increase `LimitNOFILE=65536` in systemd (3 file descriptors per stdio backend)
 
+## Cost Governance Issues
+
+### Tool blocked by budget
+
+When a tool invocation is blocked, the response includes the budget name and current spend. Check current spend:
+
+```bash
+curl http://localhost:39400/ui/api/costs | jq .
+```
+
+Or visit `/ui#costs` in the web dashboard.
+
+To adjust budgets, edit the `cost_governance` section in your config file. Changes apply on hot-reload.
+
+### Spend not resetting
+
+Daily budgets reset at midnight UTC. Check the gateway's timezone with debug logs. Per-session budgets reset when the session ends.
+
+## Firewall False Positives
+
+If the firewall is blocking legitimate tool arguments:
+
+1. Check the firewall audit log (if configured): `cat /var/log/mcp-gateway/firewall.ndjson | jq .`
+2. Add a per-tool rule to exempt the tool from specific checks:
+   ```yaml
+   firewall:
+     rules:
+       - tool: "my_tool"
+         scan: []    # disable all scanning for this tool
+   ```
+3. Or disable specific detectors globally while keeping credential redaction.
+
+## Surfaced Tools Not Appearing
+
+1. Verify the backend is connected and healthy
+2. Check for name collisions with meta-tools (surfaced tools cannot shadow meta-tools)
+3. Verify routing profiles allow the backend
+4. After config changes, reload via `POST /ui/api/reload` or `gateway_reload_config`
+
 ## Performance Issues
 
 - Gateway overhead should be <2ms. If higher, check for rate limiter contention (lower `burst_size`)
 - Slow responses are usually the backend, not the gateway. Check per-backend latency in metrics or debug logs
+- Firewall scanning adds <1us overhead; semantic search adds <50us. Both are negligible
 - Use the stats command to identify bottlenecks:
   ```bash
   mcp-gateway stats --url http://127.0.0.1:39400
   ```
+- Use tool profiles to identify slow or error-prone tools: check the web dashboard or `/ui/api/status`

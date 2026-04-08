@@ -8,46 +8,52 @@
                          │                                                 │
   AI Client              │  ┌──────────────┐    ┌───────────────────┐      │
   (Claude, Cursor, etc.) │  │  HTTP Router  │───>│    Meta-MCP       │      │
-          |              │  │  (axum)       │    │  4 meta-tools:    │      │
-          |              │  │               │    │  - list_servers   │      │
-   POST /mcp             │  │  /mcp    ─────┼───>│  - list_tools    │      │
-   ──────────────────────>  │  /mcp/{id}───┼──┐ │  - search_tools  │      │
-          |              │  │  /health ─────┼─┐│ │  - invoke        │      │
-   GET /mcp (SSE)        │  └──────────────┘ ││ └───────┬───────────┘      │
-   ──────────────────────>                    ││         │                  │
-          |              │  ┌─────────────┐  ││ ┌───────v───────────┐      │
-          |              │  │  Streaming   │  ││ │  Backend Registry │      │
-          <──────────────│──│  (SSE Mux)   │  ││ │  + Capability Sys │      │
-   notifications         │  └─────────────┘  ││ └───────┬───────────┘      │
-                         │                   ││         │                  │
-                         │  ┌────────────────┘│ ┌───────v───────────┐      │
-                         │  │  Health         │ │    Failsafes      │      │
-                         │  │  Endpoint       │ │  ┌─────────────┐  │      │
-                         │  └────────────────┘│ │  │Circuit Break│  │      │
-                         │                    │ │  │Retry+Backoff│  │      │
-                         │  ┌─────────────────┘ │  │Rate Limiter │  │      │
-                         │  │  Direct Access    │  └─────────────┘  │      │
-                         │  │  /mcp/{backend}   └───────┬───────────┘      │
-                         │  └────────┬──────────────────┤                  │
+          |              │  │  (axum)       │    │  4 meta-tools     │      │
+          |              │  │               │    │  + surfaced tools │      │
+   POST /mcp             │  │  /mcp    ─────┼───>│  - list_servers   │      │
+   ──────────────────────>  │  /mcp/{id}───┼──┐ │  - list_tools    │      │
+          |              │  │  /health ─────┼─┐│ │  - search_tools  │      │
+   stdin/stdout          │  │  /ui#costs ───┼┐││ │  - invoke        │      │
+   ──────────────────────>  └──────────────┘│││ └───────┬───────────┘      │
+          |              │                  │││         │                  │
+          |              │  ┌─────────────┐ │││ ┌───────v───────────┐      │
+          <──────────────│──│  Streaming   │ │││ │  Backend Registry │      │
+   notifications         │  │  (SSE Mux)   │ │││ │  + Capability Sys │      │
+                         │  └─────────────┘ │││ │  + Semantic Search │      │
+                         │                  │││ └───────┬───────────┘      │
+                         │  ┌───────────────┘││ ┌───────v───────────┐      │
+                         │  │  Cost Gov +    ││ │    Failsafes      │      │
+                         │  │  Dashboard     ││ │  ┌─────────────┐  │      │
+                         │  └───────────────┘│ │  │Circuit Break│  │      │
+                         │                   │ │  │Retry+Backoff│  │      │
+                         │  ┌────────────────┘ │  │Rate Limiter │  │      │
+                         │  │  Health          │  └─────────────┘  │      │
+                         │  │  Endpoint        └───────┬───────────┘      │
+                         │  └────────────────┐         │                  │
+                         │                   │ ┌───────v───────────┐      │
+                         │  ┌────────────────┘ │  Security Firewall│      │
+                         │  │  Direct Access   │  Credential redact│      │
+                         │  │  /mcp/{backend}  │  Injection detect │      │
+                         │  └────────┬─────────┴───────┬───────────┘      │
                          │           │                  │                  │
                          │  ┌────────v──────────────────v──────────┐      │
                          │  │         Transport Layer              │      │
-                         │  │  ┌─────────┐ ┌────────┐ ┌─────────┐ │      │
-                         │  │  │  stdio  │ │  HTTP  │ │  SSE    │ │      │
-                         │  │  │(spawn)  │ │(POST)  │ │(stream) │ │      │
-                         │  │  └────┬────┘ └───┬────┘ └────┬────┘ │      │
-                         │  └───────┼──────────┼───────────┼──────┘      │
-                         │          │          │           │             │
-                         │  ┌───────v──┐ ┌─────v────┐ ┌───v────────┐    │
-                         │  │ Response │ │  OAuth   │ │  Secrets   │    │
-                         │  │ Cache    │ │  Client  │ │ (Keychain) │    │
-                         │  └──────────┘ └──────────┘ └────────────┘    │
+                         │  │  ┌───────┐ ┌──────┐ ┌─────┐ ┌────┐  │      │
+                         │  │  │ stdio │ │ HTTP │ │ SSE │ │ WS │  │      │
+                         │  │  │(spawn)│ │(POST)│ │(str)│ │    │  │      │
+                         │  │  └───┬───┘ └──┬───┘ └──┬──┘ └─┬──┘  │      │
+                         │  └──────┼────────┼────────┼──────┼─────┘      │
+                         │         │        │        │      │            │
+                         │  ┌──────v──┐ ┌───v────┐ ┌─v──────v───┐       │
+                         │  │Response │ │ OAuth  │ │  Secrets   │       │
+                         │  │ Cache   │ │ Client │ │ (Keychain) │       │
+                         │  └─────────┘ └────────┘ └────────────┘       │
                          └─────────────────────────────────────────────────┘
-                                        |          |           |
-                         ┌──────────────v──┐ ┌─────v────┐ ┌───v──────┐
-                         │  MCP Server A   │ │ MCP Srv B│ │ REST API │
-                         │  (stdio)        │ │ (HTTP)   │ │ (YAML)   │
-                         └─────────────────┘ └──────────┘ └──────────┘
+                                       |          |           |
+                        ┌──────────────v──┐ ┌─────v────┐ ┌───v──────┐
+                        │  MCP Server A   │ │ MCP Srv B│ │ REST API │
+                        │  (stdio)        │ │ (HTTP/WS)│ │ (YAML)   │
+                        └─────────────────┘ └──────────┘ └──────────┘
 ```
 
 ## Module Map
@@ -58,7 +64,7 @@ Source files live in `src/`. Each module is kept to 800 LOC or fewer.
 |--------|----------------|
 | **gateway** | Core server: axum router, request handling, session management |
 | **backend** | Backend lifecycle: spawn, connect, health tracking, tool caching |
-| **transport** | Wire protocols: stdio subprocess I/O, HTTP client, SSE streaming |
+| **transport** | Wire protocols: stdio subprocess I/O, HTTP client, SSE streaming, WebSocket |
 | **protocol** | MCP JSON-RPC types, version negotiation (2024-10-07 through 2025-11-25) |
 | **config** | YAML + env config loading via figment, `${VAR}` expansion |
 | **capability** | REST-to-MCP bridge: load YAML definitions, execute HTTP calls, hot-reload |
@@ -74,15 +80,22 @@ Source files live in `src/`. Each module is kept to 800 LOC or fewer.
 | **tunnel** | Tailscale and pipenet remote access tunnels |
 | **session_sandbox** | Per-session resource limits and access control |
 | **config_reload** | Config and capability hot-reload with diff patching |
+| **firewall** | Security firewall: credential redaction, prompt injection detection, shell/SQL/path traversal scanning |
+| **cost_governance** | Per-tool, per-key, daily budgets with alert thresholds (log/notify/block) |
+| **surfacing** | Intelligent tool surfacing: static pinning and dynamic promotion |
+| **tool_profiles** | Usage analytics per tool: latency histograms, error categorization, trends |
+| **semantic_search** | TF-IDF ranked search with relevance feedback learning |
+| **webhook** | Inbound webhook receiver: HMAC validation, payload transformation, MCP notification broadcast |
 
 ## Data Flow
 
 ### Tool Discovery (Meta-MCP)
 
 1. Client sends `gateway_search_tools` with a query (e.g. "weather")
-2. Gateway iterates all backends, matching tools by name and description
-3. Results are ranked by usage frequency (persisted in `~/.mcp-gateway/usage.json`)
+2. Gateway runs TF-IDF semantic search across all tool names and descriptions (with synonym expansion across 20 synonym groups)
+3. Results are ranked by relevance and usage frequency (persisted in `~/.mcp-gateway/usage.json`)
 4. Ranked matches returned with server, tool name, description, and input schema
+5. If the query contains a typo, Levenshtein-based "Did You Mean?" suggestions are returned
 
 ### Tool Invocation
 
@@ -112,4 +125,6 @@ Source files live in `src/`. Each module is kept to 800 LOC or fewer.
 | Meta-MCP default | ON | Core value prop: 97% token savings |
 | Capability format | Custom YAML ("fulcrum") | Simpler than OpenAPI for single-endpoint definitions |
 | Cache | In-memory HashMap | Local proxy -- no Redis needed; bounded by max_entries |
-| Search ranking | Usage frequency | Simple, effective, persisted, no ML overhead |
+| Search ranking | TF-IDF + usage frequency | Semantic relevance with usage weighting, no ML overhead |
+| Tool surfacing | Static pin + dynamic promotion | High-value tools in `tools/list` directly; auto-surfacing after successful invoke |
+| Security | Layered (firewall + sandbox + auth) | Defense in depth: credential redaction, injection detection, per-session limits |

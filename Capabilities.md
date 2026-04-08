@@ -62,7 +62,7 @@ metadata:
 | `schema.input` | JSON Schema for parameters |
 | `providers.primary` | Provider with service type and config |
 | `auth` | Whether authentication is required |
-| `metadata.category` | One of: knowledge, search, finance, geo, entertainment, utility, communication, food |
+| `metadata.category` | One of: knowledge, search, finance, geo, entertainment, utility, communication, food, developer, media, infrastructure, security, productivity, automation, verification, google, linear |
 
 ### Parameter Substitution
 
@@ -176,15 +176,35 @@ To submit to the official registry, open a PR against the [mcp-gateway repositor
 
 ## Built-in Capabilities
 
-The gateway ships with 42+ starter capabilities. 25 work with zero configuration:
+The gateway ships with **100+ capability YAML files** across **16 categories**:
 
-| Category | Tools | Source |
-|----------|-------|--------|
-| Knowledge | Weather, Wikipedia, country info, holidays, timezones | Open-Meteo, Wikipedia, etc. |
-| Developer | npm, PyPI, GitHub search, QR codes, UUIDs | Public APIs |
-| News | Hacker News, Reddit | Public APIs |
-| Finance | SEC EDGAR filings | US Gov (free) |
-| Geo | Geocoding, reverse geocoding | OpenStreetMap |
-| Reference | Book search, air quality | Open Library, OpenAQ |
+| Category | Count | Examples |
+|----------|-------|----------|
+| **knowledge** | 15 | Weather, country info, holidays, Hacker News, Semantic Scholar, GitHub repos |
+| **google** | 21 | Gmail, Calendar, Drive, Contacts, YouTube, Tasks |
+| **productivity** | 18 | GWS integrations, Notion, Jira, Salesforce, Confluence, GitHub PRs |
+| **linear** | 12 | Issues, projects, teams, webhooks, comments |
+| **finance** | 6 | ECB exchange rates, stock quotes, Stripe payments, PRH company registry |
+| **entertainment** | 4 | Jokes, quotes, trivia, MusicBrainz |
+| **media** | 4 | Audio transcription, text-to-speech, image-to-text, URL screenshots |
+| **communication** | 2 | Gmail send, Slack post |
+| **utility** | 3 | Random user, UUID generation, GitHub issues |
+| **food** | 1 | OpenFoodFacts product lookup |
+| **security** | 2 | Cisco scanner, PyGhidra reverse engineering |
+| **infrastructure** | 1 | Cloudflare management |
+| **search** | 1 | Trawl web extraction |
+| **automation** | 1 | Desktop event bus |
+| **verification** | 2 | Metacognition, Pact contracts |
+| **examples** | 4 | Tutorial capabilities (weather, GitHub, Linear) |
 
-Plus 17 more with free-tier API keys (Brave Search, stock quotes, movies, recipes, etc.).
+Many knowledge and utility capabilities require no API key at all. See [[Knowledge Capabilities]] for details on the `knowledge/` category.
+
+### OpenAPI Import
+
+Generate capabilities from any OpenAPI 3.0/3.1 or Swagger 2.0 spec in seconds:
+
+```bash
+mcp-gateway cap import stripe-openapi.yaml --output capabilities/ --prefix stripe
+```
+
+See the [OpenAPI Import](#openapi-import) section above for full details.

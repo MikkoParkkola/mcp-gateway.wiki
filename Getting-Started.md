@@ -113,9 +113,21 @@ curl http://localhost:39400/health | jq .
 
 Open the web dashboard at [http://localhost:39400/ui](http://localhost:39400/ui).
 
+## Native stdio Mode
+
+The gateway can also run as a stdio subprocess (v2.9.0+), useful for direct integration with Claude Code or other MCP clients that prefer stdio transport:
+
+```bash
+mcp-gateway serve --stdio
+```
+
+In stdio mode, the gateway reads newline-delimited JSON-RPC from stdin and writes responses to stdout. All MCP methods are supported.
+
 ## Next Steps
 
 - [[Configuration]] -- Full config reference
 - [[Capabilities]] -- Add REST APIs as tools via YAML
-- [[Security]] -- Set up authentication
+- [[Knowledge Capabilities]] -- The `knowledge/` category
+- [[Cost Governance]] -- Set up budgets and spend tracking
+- [[Security]] -- Set up authentication and the security firewall
 - [[Deployment]] -- Production deployment guide
