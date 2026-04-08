@@ -206,16 +206,18 @@ Tracks per-tool usage analytics: invocation count, latency histograms, error cat
 
 ## Feature Flags
 
-All 7 features are compile-time gated with `#[cfg(feature)]`. Disable any with `--no-default-features`.
+All 9 features are compile-time gated with `#[cfg(feature)]`. Disable any with `--no-default-features`.
 
 | Feature | Default | Description |
 |---------|---------|-------------|
 | `webui` | Yes | Embedded web dashboard at `/ui` and `/dashboard` |
-| `metrics` | No | Prometheus metrics endpoint at `/metrics` |
+| `config-export` | Yes | `mcp-gateway config export` command |
 | `cost-governance` | Yes | Per-tool, per-key, daily budgets. Dashboard at `/ui#costs` |
 | `firewall` | Yes | Security firewall: credential redaction, injection detection |
+| `discovery` | Yes | Auto-discover MCP servers from client configs and running processes |
 | `semantic-search` | Yes | TF-IDF ranked tool search |
 | `tool-profiles` | Yes | Usage analytics per tool |
+| `metrics` | Yes | Prometheus metrics endpoint at `/metrics` |
 | `spec-preview` | No | SEP-1821 filtered `tools/list`, SEP-1862 `tools/resolve`, dynamic promotion |
 
 ```bash

@@ -182,8 +182,8 @@ The gateway ships with **100+ capability YAML files** across **16 categories**:
 |----------|-------|----------|
 | **knowledge** | 15 | Weather, country info, holidays, Hacker News, Semantic Scholar, GitHub repos |
 | **google** | 21 | Gmail, Calendar, Drive, Contacts, YouTube, Tasks |
-| **productivity** | 18 | GWS integrations, Notion, Jira, Salesforce, Confluence, GitHub PRs |
-| **linear** | 12 | Issues, projects, teams, webhooks, comments |
+| **productivity** | 25 | GWS integrations, Notion, Jira, Salesforce, Confluence, GitHub PRs |
+| **linear** | 13 | Issues, projects, teams, webhooks, comments |
 | **finance** | 6 | ECB exchange rates, stock quotes, Stripe payments, PRH company registry |
 | **entertainment** | 4 | Jokes, quotes, trivia, MusicBrainz |
 | **media** | 4 | Audio transcription, text-to-speech, image-to-text, URL screenshots |
