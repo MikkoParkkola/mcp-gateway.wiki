@@ -94,7 +94,7 @@ Point your MCP client to the gateway endpoint:
 }
 ```
 
-The AI now has access to 4 meta-tools:
+The AI now sees a compact Meta-MCP surface (14 tools minimum, 16 in the benchmark scenario). The core discovery tools you will use most:
 
 | Meta-Tool | Purpose |
 |-----------|---------|

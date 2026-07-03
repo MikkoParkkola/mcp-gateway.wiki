@@ -6,7 +6,7 @@
 
 **Give your AI access to every tool it needs -- without burning your context window or building MCP servers.**
 
-MCP Gateway sits between your AI client and your tools. Instead of loading hundreds of tool definitions into every request, the AI gets 4 meta-tools and discovers the right one on demand.
+MCP Gateway sits between your AI client and your tools. Instead of loading hundreds of tool definitions into every request, the AI sees a compact Meta-MCP surface (14 tools minimum, 16 in the benchmark scenario) and discovers the right one on demand.
 
 ## Quick Links
 
@@ -29,7 +29,7 @@ MCP Gateway sits between your AI client and your tools. Instead of loading hundr
 | Metric | Value |
 |--------|-------|
 | Built-in capabilities | 100+ across 16 categories |
-| Context token savings | ~97% (4 meta-tools vs hundreds) |
+| Context token savings | ~89% (compact meta-tool surface vs hundreds of definitions) |
 | Gateway overhead | <2ms per request |
 | Startup time | ~8ms |
 | Binary size | ~12-13 MB |

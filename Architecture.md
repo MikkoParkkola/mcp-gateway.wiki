@@ -8,7 +8,7 @@
                          │                                                 │
   AI Client              │  ┌──────────────┐    ┌───────────────────┐      │
   (Claude, Cursor, etc.) │  │  HTTP Router  │───>│    Meta-MCP       │      │
-          |              │  │  (axum)       │    │  4 meta-tools     │      │
+          |              │  │  (axum)       │    │  meta-tools       │      │
           |              │  │               │    │  + surfaced tools │      │
    POST /mcp             │  │  /mcp    ─────┼───>│  - list_servers   │      │
    ──────────────────────>  │  /mcp/{id}───┼──┐ │  - list_tools    │      │
@@ -122,7 +122,7 @@ Source files live in `src/`. Each module is kept to 800 LOC or fewer.
 | HTTP framework | axum | Tokio-native, tower middleware, streaming support |
 | Config format | YAML + figment | Human-readable, env override, dotenv loading |
 | Default port | 39400 | Above ephemeral range, unlikely to conflict |
-| Meta-MCP default | ON | Core value prop: 97% token savings |
+| Meta-MCP default | ON | Core value prop: ~89% token savings |
 | Capability format | Custom YAML ("fulcrum") | Simpler than OpenAPI for single-endpoint definitions |
 | Cache | In-memory HashMap | Local proxy -- no Redis needed; bounded by max_entries |
 | Search ranking | TF-IDF + usage frequency | Semantic relevance with usage weighting, no ML overhead |
