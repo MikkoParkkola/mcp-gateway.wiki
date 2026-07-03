@@ -70,7 +70,7 @@ Source files live in `src/`. Each module is kept to 800 LOC or fewer.
 | **capability** | REST-to-MCP bridge: load YAML definitions, execute HTTP calls, hot-reload |
 | **cache** | Response cache with TTL eviction and per-capability overrides |
 | **failsafe** | Circuit breaker, retry with exponential backoff, token-bucket rate limiter |
-| **oauth** | OAuth 2.0 client: authorization code flow, token refresh, dynamic registration |
+| **oauth** | OAuth 2.0 client: authorization code flow, token refresh, dynamic registration, per-user isolation (fail-closed default, v3.0.0+, [ADR-008](https://github.com/MikkoParkkola/mcp-gateway/blob/main/docs/adr/ADR-008-multi-user-oauth-isolation.md)) |
 | **discovery** | Meta-MCP logic: list, search (ranked), invoke routing |
 | **ranking** | Usage-weighted search ranking, frequency persistence |
 | **registry** | Capability registry: install, search, list from local and remote sources |

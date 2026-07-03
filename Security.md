@@ -155,6 +155,45 @@ token: "{env.API_KEY}"
 token: "keychain:my-secret-name"
 ```
 
+## Per-User OAuth Isolation
+
+Starting in v3.0.0, per-user OAuth isolation is the fail-closed default for
+any gateway with `auth.enabled: true`. A backend that requires a per-user
+OAuth identity (Gmail, Superhuman, and similar personal-account backends)
+refuses a call that lacks a verified end-user identity instead of falling
+back to a shared, gateway-held token. This closes a prior gap where a
+shared/multi-user gateway attached one stored OAuth token per backend to
+every caller's request.
+
+Two config flags let you opt back into shared-credential behavior when it's
+intentional:
+
+```yaml
+# Personal / single-operator gateway
+auth:
+  single_user: true
+```
+
+```yaml
+# One backend intentionally shared across users (service account, team bot)
+backends:
+  my-backend:
+    oauth:
+      shared_account: true
+```
+
+Neither flag is set automatically. Multi-user detection is itself
+fail-closed: more than one API key or any configured OIDC issuer overrides
+`single_user: true`, since a single shared API key or bearer token can be
+handed to an entire team.
+
+Upgrading from a 2.x release backs up your existing `gateway.yaml` to
+`gateway.yaml.bak.<old_version>` and prints a one-time posture notice on
+first startup; no config is changed automatically. See the
+[upgrade guide](https://github.com/MikkoParkkola/mcp-gateway/blob/main/docs/UPGRADING-3.0.md)
+and [ADR-008](https://github.com/MikkoParkkola/mcp-gateway/blob/main/docs/adr/ADR-008-multi-user-oauth-isolation.md)
+for the full design.
+
 ## Security Firewall
 
 The gateway includes a bidirectional request/response scanning firewall (v2.6.0+). It runs on every tool invocation, inspecting both the arguments sent to backends and the responses returned.
@@ -207,10 +246,11 @@ Per-tool, per-key, and global daily budgets prevent runaway spending. See [[Cost
 ## Best Practices
 
 1. **Always enable auth** on networked deployments. Default bind (`127.0.0.1`) limits to localhost.
-2. **Enable the firewall** for any deployment handling untrusted input. Credential redaction prevents accidental secret leakage.
-3. **Use allowlists** for untrusted clients (frontend apps, bots).
-4. **Use sandbox profiles** to limit session scope and prevent abuse.
-5. **Use cost governance** to set daily budgets and prevent unexpected charges.
-6. **Use mTLS** for zero-trust environments.
-7. **Use environment variables** or keychain for secrets, never hardcode them.
-8. **Keep global tool policy enabled**: `security.tool_policy.enabled: true`.
+2. **On a shared or multi-user gateway, declare your OAuth posture.** Per-user OAuth isolation is the fail-closed default (v3.0.0+); set `auth.single_user: true` for a personal gateway or `oauth.shared_account: true` on a specific backend only if the sharing is intentional.
+3. **Enable the firewall** for any deployment handling untrusted input. Credential redaction prevents accidental secret leakage.
+4. **Use allowlists** for untrusted clients (frontend apps, bots).
+5. **Use sandbox profiles** to limit session scope and prevent abuse.
+6. **Use cost governance** to set daily budgets and prevent unexpected charges.
+7. **Use mTLS** for zero-trust environments.
+8. **Use environment variables** or keychain for secrets, never hardcode them.
+9. **Keep global tool policy enabled**: `security.tool_policy.enabled: true`.
