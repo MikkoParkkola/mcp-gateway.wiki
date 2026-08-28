@@ -132,8 +132,8 @@ endpoints, and `/ui/api/status` answers with counts only, no backend names. With
 
 Set a credential. Adding `/ui` to `public_paths` does not help: a public path
 removes the authentication check, it does not grant admin, so the dashboard
-stays unusable and the gateway may then refuse to start. To open the dashboard,
-use the single-use link `serve` prints at startup — see [[Web Dashboard]].
+stays unusable. To open it, use the single-use link `serve` prints at startup —
+see [[Web Dashboard]].
 
 ## MCP Client Started Failing After Enabling Auth
 

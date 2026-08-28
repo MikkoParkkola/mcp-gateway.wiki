@@ -128,8 +128,11 @@ The link is printed only when authentication is enabled with a credential set
 satisfies both. With `auth.enabled: false`, or on a bind reachable from the
 network, no link appears — see [[Web Dashboard]] for what to do then.
 
-The dashboard lives at `/dashboard`. It used to be `/ui`, so an old bookmark
-will miss.
+`/ui` and `/dashboard` are both live and do different jobs. `/ui` serves the
+page itself, and its scripts send the credential on each data call. `/dashboard`
+is the admin-only entry the link above uses: it redeems the one-time value for a
+session cookie. Navigating to `/dashboard` without that cookie returns a page
+saying admin is required and pointing at `/ui`.
 
 ## Native stdio Mode
 

@@ -12,13 +12,17 @@ configured before this change keeps whatever it had.
 ```yaml
 auth:
   enabled: true
-  bearer_token: "auto"
+  bearer_token: "<generated>"    # the literal credential, written in full
+  single_user: true
   public_paths: ["/health", "/mcp"]
 ```
 
-`/mcp` in `public_paths` is not optional on a single-operator install. Turning
-authentication on gates **every** path, so enabling it without that entry makes
-the MCP client you already configured start failing.
+Turning authentication on gates **every** path, `/mcp` included. `init` adds
+`/mcp` to `public_paths` so the MCP client you already configured keeps working
+without being reconfigured. It is a convenience, not a requirement: a client
+that sends the credential as an `Authorization: Bearer` header needs no public
+`/mcp`, and on a gateway reachable from the network that entry is one of the two
+conditions that stop the gateway from starting.
 
 ### Two rules that can stop the gateway from starting
 

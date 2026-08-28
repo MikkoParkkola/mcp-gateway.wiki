@@ -89,8 +89,7 @@ set and the gateway is bound to loopback. On a network bind, or with
 single-use link travelling over a network is not the same object as one printed
 on the operator's own terminal. Adding `/ui` to `public_paths` is not a way
 around it — a public path skips the authentication check, it does not make the
-caller an admin, so the dashboard stays unusable and the gateway may then refuse
-to start.
+caller an admin, so the dashboard stays unusable.
 
 ```
 DASHBOARD (opens once, then remembered in this browser):
