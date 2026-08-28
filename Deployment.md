@@ -29,10 +29,11 @@ terminates in a proxy in front of the gateway, set
 `server.allow_unauthenticated_network_bind: true` instead. Full matrix in
 [[Troubleshooting]]; the rule itself is in [[Security]].
 
-The single-use dashboard link is printed only when the gateway is bound to
-loopback, so a container — which binds `0.0.0.0` — prints no link at all. Open
-`http://<host>:39400/ui` instead and paste the admin credential when the page
-asks for it; the page keeps it for the session and sends it on every data call.
+The single-use dashboard link is printed only when authentication is enabled
+with a credential set and the gateway is bound to loopback, so a container —
+which binds `0.0.0.0` — prints no link at all. Open `http://<host>:39400/ui`
+instead and paste the admin credential when the page asks for it; the page keeps
+it for the session and sends it on every data call.
 
 ```bash
 docker run -d --name mcp-gateway \

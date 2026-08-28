@@ -85,12 +85,12 @@ authentication check, it does not grant admin, and the data endpoints under
 
 A browser cannot attach an `Authorization` header to a navigation, so `serve`
 prints a link once at startup — when authentication is enabled with a credential
-set and the gateway is bound to loopback. On a network bind, or with
-`auth.enabled: false`, nothing is printed: there is no admin to let in, and a
-single-use link travelling over a network is not the same object as one printed
-on the operator's own terminal. Adding `/ui` to `public_paths` is not a way
-around it — a public path skips the authentication check, it does not make the
-caller an admin, so the dashboard stays unusable.
+set and the gateway is bound to loopback. With `auth.enabled: false` there is
+no admin to let in, so nothing is printed. On a network bind nothing is printed
+either, for a different reason: an admin does exist, but a single-use link
+travelling over a network is not the same object as one printed on the
+operator's own terminal. Open `/ui` and paste the credential when the page asks
+for it.
 
 ```
 DASHBOARD (opens once, then remembered in this browser):
