@@ -19,7 +19,7 @@ A container binds `0.0.0.0` — that is what makes it reachable — so the
 `gateway.yaml` you mount must satisfy **both** conditions or the gateway exits
 before binding:
 
-- authentication enabled with a credential set, **and**
+- authentication enabled, **and**
 - no `auth.public_paths` entry covering `/mcp`.
 
 An `init`-generated config satisfies the first and fails the second, because
@@ -29,9 +29,9 @@ terminates in a proxy in front of the gateway, set
 `server.allow_unauthenticated_network_bind: true` instead. Full matrix in
 [[Troubleshooting]]; the rule itself is in [[Security]].
 
-The single-use dashboard link is printed only when authentication is enabled
-with a credential set and the gateway is bound to loopback, so a container —
-which binds `0.0.0.0` — prints no link at all. Open `http://<host>:39400/ui`
+The single-use dashboard link is printed only when authentication is enabled and
+the gateway is bound to loopback, so a container — which binds `0.0.0.0` —
+prints no link at all. Open `http://<host>:39400/ui`
 instead and paste the admin credential when the page asks for it; the page keeps
 it for the session and sends it on every data call.
 

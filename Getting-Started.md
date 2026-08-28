@@ -123,10 +123,10 @@ DASHBOARD (opens once, then remembered in this browser):
 The dashboard is admin-only, and a browser cannot send an `Authorization` header
 on a navigation — that link is how you get in. See [[Web Dashboard]].
 
-The link is printed only when authentication is enabled with a credential set
-**and** the gateway is bound to loopback. A config from `mcp-gateway init`
-satisfies both. With `auth.enabled: false`, or on a bind reachable from the
-network, no link appears — see [[Web Dashboard]] for what to do then.
+The link is printed only when authentication is enabled **and** the gateway is
+bound to loopback. A config from `mcp-gateway init` satisfies both. With
+`auth.enabled: false`, or on a bind reachable from the network, no link appears
+— see [[Web Dashboard]] for what to do then.
 
 `/ui` and `/dashboard` are both live and do different jobs. `/ui` serves the
 page itself, and its scripts send the credential on each data call. `/dashboard`

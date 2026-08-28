@@ -127,8 +127,8 @@ cluster.
 
 The dashboard and the management endpoints under `/ui/api/` are admin-only. A
 caller the gateway cannot identify as the admin gets `403` on the management
-endpoints, and `/ui/api/status` answers with server counts, uptime and version
-only, no backend names. With `auth.enabled: false` nobody is the admin, so that
+endpoints, and `/ui/api/status` answers `200` with server counts, uptime and
+version only, no backend names. With `auth.enabled: false` nobody is the admin, so that
 is what everyone gets.
 
 Set a credential. Adding `/ui` to `public_paths` does not help: a public path

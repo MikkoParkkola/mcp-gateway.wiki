@@ -72,10 +72,11 @@ The web UI exposes management endpoints at `/ui/api/*`:
 
 > **Next release.** The behaviour below is on `main` and is not in 3.4.0.
 
-The dashboard is admin-only. Without a credential — that is, with
-`auth.enabled: false` — `/dashboard` and the management endpoints under
-`/ui/api/` return `403`, and `/ui/api/status` reports counts without backend
-names. See [[Security]] for why.
+The dashboard is admin-only. For a caller the gateway cannot identify as the
+admin — which is everyone when `auth.enabled: false` — `/dashboard` and the
+management endpoints under `/ui/api/` return `403`, and `/ui/api/status` reports
+server counts, uptime and version without backend names. See [[Security]] for
+why.
 
 Adding `/ui` to `public_paths` is not a way around it. A public path removes the
 authentication check, it does not grant admin, and the data endpoints under
@@ -84,13 +85,12 @@ authentication check, it does not grant admin, and the data endpoints under
 ### Opening it in a browser
 
 A browser cannot attach an `Authorization` header to a navigation, so `serve`
-prints a link once at startup — when authentication is enabled with a credential
-set and the gateway is bound to loopback. With `auth.enabled: false` there is
-no admin to let in, so nothing is printed. On a network bind nothing is printed
-either, for a different reason: an admin does exist, but a single-use link
-travelling over a network is not the same object as one printed on the
-operator's own terminal. Open `/ui` and paste the credential when the page asks
-for it.
+prints a link once at startup — when authentication is enabled and the gateway
+is bound to loopback. With `auth.enabled: false` there is no admin to let in, so
+nothing is printed. On a network bind nothing is printed either, for a different
+reason: a single-use link travelling over a network is not the same object as
+one printed on the operator's own terminal. Open `/ui` and paste an admin
+credential when the page asks for it.
 
 ```
 DASHBOARD (opens once, then remembered in this browser):
