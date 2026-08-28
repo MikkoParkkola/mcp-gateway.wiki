@@ -111,7 +111,7 @@ Check the health endpoint:
 curl http://localhost:39400/health | jq .
 ```
 
-> **Next release.** The behaviour below is on `main` and is not in 3.4.0.
+> **Requires 3.5.0 or newer.** Earlier releases behave differently.
 
 Open the web dashboard using the link `serve` prints once at startup:
 

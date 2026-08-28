@@ -13,7 +13,7 @@ The gateway is a single binary with no runtime dependencies beyond libc. Node.js
 
 ## Docker
 
-> **Next release.** The behaviour below is on `main` and is not in 3.4.0.
+> **Requires 3.5.0 or newer.** Earlier releases behave differently.
 
 A container binds `0.0.0.0` — that is what makes it reachable — so the
 `gateway.yaml` you mount must keep the tool surface closed to callers without a

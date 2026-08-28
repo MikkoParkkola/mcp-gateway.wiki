@@ -87,8 +87,7 @@ auth:
   public_paths: ["/health", "/metrics"]
 ```
 
-> **Next release.** The paragraphs below describe behaviour on `main`. They are
-> not in 3.4.0.
+> **Requires 3.5.0 or newer.** Earlier releases behave differently.
 
 `mcp-gateway init` no longer writes an unauthenticated config. It generates an
 admin credential and writes a smaller auth block than the example above:

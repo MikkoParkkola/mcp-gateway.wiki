@@ -95,7 +95,7 @@ Common issues:
 
 ## Gateway Exits Before Binding
 
-> **Next release.** The behaviour below is on `main` and is not in 3.4.0.
+> **Requires 3.5.0 or newer.** Earlier releases behave differently.
 
 The gateway refuses to serve when it is **both** reachable **and** open. Either
 condition alone is fine; it is the pair that stops startup. The startup message

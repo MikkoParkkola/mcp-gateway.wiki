@@ -70,7 +70,7 @@ The web UI exposes management endpoints at `/ui/api/*`:
 
 ## Authentication
 
-> **Next release.** The behaviour below is on `main` and is not in 3.4.0.
+> **Requires 3.5.0 or newer.** Earlier releases behave differently.
 
 The dashboard is admin-only. For a caller the gateway cannot identify as the
 admin — which is everyone when `auth.enabled: false` — `/dashboard` and the
