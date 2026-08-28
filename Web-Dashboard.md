@@ -77,8 +77,9 @@ The dashboard is admin-only. Without a credential — that is, with
 `/ui/api/` return `403`, and `/ui/api/status` reports counts without backend
 names. See [[Security]] for why.
 
-Do **not** add `/ui` to `public_paths` to work around this. It hands the
-management surface to anything that can reach the port.
+Adding `/ui` to `public_paths` is not a way around it. A public path removes the
+authentication check, it does not grant admin, and the data endpoints under
+`/ui/api/` are gated separately — so the page loads and then shows nothing.
 
 ### Opening it in a browser
 
