@@ -93,12 +93,55 @@ Common issues:
 - Invalid `metadata.category` (must be one of the standard categories)
 - Malformed parameter templates (missing closing `}`)
 
+## Gateway Exits Before Binding
+
+> **Next release.** The behaviour below is on `main` and is not in 3.4.0.
+
+The gateway refuses to serve when its tools are reachable without a credential.
+The startup message names which of the two conditions fired:
+
+| condition | fix |
+|---|---|
+| non-loopback bind, or a `server.public_url` naming a host a proxy answers to | set a credential; see [[Security]] |
+| `auth.enabled: false`, or a `public_paths` entry covering `/mcp` | same — public paths match by prefix, so `""`, `/`, `/m` and `/mcp` all count |
+
+Where authentication terminates in front of the gateway, set
+`server.allow_unauthenticated_network_bind: true`. It is logged on every start
+while it remains set.
+
+On Kubernetes the pod stops with `CreateContainerConfigError` naming a missing
+Secret, and the container never starts, so there are no gateway logs to read.
+Create the auth Secret the chart references first.
+
+## Dashboard Returns 403
+
+The dashboard and the management endpoints under `/ui/api/` are admin-only, so
+they return `403` with `auth.enabled: false`. Set a credential rather than
+adding `/ui` to `public_paths`. To open the dashboard in a browser, use the
+bootstrap link `serve` prints once at startup — see [[Web Dashboard]].
+
+## MCP Client Started Failing After Enabling Auth
+
+Enabling authentication gates **every** path. Add `/mcp` to `auth.public_paths`
+alongside `/health`:
+
+```yaml
+auth:
+  enabled: true
+  bearer_token: "<your token>"
+  public_paths: ["/health", "/mcp"]
+```
+
 ## Config Hot-Reload Not Working
 
 1. Check that the gateway has read permissions on the config/capability files
 2. Look for reload messages in the logs at `info` level
 3. Note that `server.host` and `server.port` changes require a manual restart (a warning is logged)
 4. Env files listed in `env_files:` are also watched -- verify they exist
+5. A config reached through a symlink reloads when its target is edited, and
+   when the link is repointed within a watched directory. Repointing it to a
+   directory outside that set is a known gap ([#453](https://github.com/MikkoParkkola/mcp-gateway/issues/453))
+   -- restart to pick it up
 
 ## Webhook Signature Validation Fails
 

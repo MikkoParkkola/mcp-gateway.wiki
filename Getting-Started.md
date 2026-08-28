@@ -111,7 +111,17 @@ Check the health endpoint:
 curl http://localhost:39400/health | jq .
 ```
 
-Open the web dashboard at [http://localhost:39400/ui](http://localhost:39400/ui).
+> **Next release.** The behaviour below is on `main` and is not in 3.4.0.
+
+Open the web dashboard using the link `serve` prints once at startup:
+
+```
+DASHBOARD (opens once, then remembered in this browser):
+  http://127.0.0.1:39400/dashboard?bootstrap=...
+```
+
+The dashboard is admin-only, and a browser cannot send an `Authorization` header
+on a navigation — that link is how you get in. See [[Web Dashboard]].
 
 ## Native stdio Mode
 

@@ -70,12 +70,35 @@ The web UI exposes management endpoints at `/ui/api/*`:
 
 ## Authentication
 
-Dashboard access respects the gateway's auth configuration. If auth is enabled, you need to provide credentials. Add `/ui` to `public_paths` if you want unauthenticated dashboard access:
+> **Next release.** The behaviour below is on `main` and is not in 3.4.0.
 
-```yaml
-auth:
-  enabled: true
-  public_paths: ["/health", "/ui"]
+The dashboard is admin-only. Without a credential — that is, with
+`auth.enabled: false` — `/dashboard` and the management endpoints under
+`/ui/api/` return `403`, and `/ui/api/status` reports counts without backend
+names. See [[Security]] for why.
+
+Do **not** add `/ui` to `public_paths` to work around this. It hands the
+management surface to anything that can reach the port.
+
+### Opening it in a browser
+
+A browser cannot attach an `Authorization` header to a navigation, so `serve`
+prints a link once at startup:
+
+```
+DASHBOARD (opens once, then remembered in this browser):
+  http://127.0.0.1:39400/dashboard?bootstrap=...
 ```
 
-When auth is disabled, the dashboard auto-detects this and shows a green "Auth disabled" status instead of the misleading red indicator.
+Opening it exchanges a single-use value for a session cookie and redirects, so
+nothing stays in the address bar. The value in the link is **not** the admin
+credential: it works once, dies with the process, and is redeemable only from
+this machine — a link left in shell history is already spent. The cookie carries
+an opaque handle rather than the credential, and is `HttpOnly`,
+`SameSite=Strict`, and `Secure` when the listener speaks TLS.
+
+Locality is established from the connection's peer address, not the `Host`
+header, and a request carrying a forwarding header is refused — a reverse proxy
+on the same machine also connects from loopback. A proxy that strips those
+headers is indistinguishable from a local browser, so treat the printed value as
+sensitive.

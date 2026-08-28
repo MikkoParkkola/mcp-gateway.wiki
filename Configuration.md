@@ -84,10 +84,22 @@ auth:
       backends: ["tavily"]
       allowed_tools: ["search_*"]
       denied_tools: ["exec_*"]
-  public_paths: ["/health", "/metrics"]
+  public_paths: ["/health", "/mcp"]
 ```
 
-See [[Security]] for full auth documentation.
+> **Next release.** The behaviour below is on `main` and is not in 3.4.0.
+
+`mcp-gateway init` writes this shape for a new install. Keep `/mcp` in
+`public_paths` on a single-operator gateway: enabling authentication gates every
+path, and without that entry your existing MCP client starts failing.
+
+Config files are written `0600` on Unix by every path that writes one — `init`,
+the dashboard's edits, and `config export`. An existing file is reported at
+startup rather than re-permissioned, with the `chmod` to fix it. Windows has no
+equivalent; the file inherits the directory's permissions.
+
+See [[Security]] for full auth documentation, including the two conditions that
+make the gateway refuse to start.
 
 ## Sandbox
 

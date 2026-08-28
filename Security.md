@@ -2,14 +2,59 @@
 
 ## Authentication
 
-Auth is disabled by default for localhost use. Enable it for any networked deployment.
+> **Next release.** The behaviour below is on `main` and is not in 3.4.0.
+
+`mcp-gateway init` generates an admin credential for a new install and writes it
+into `gateway.yaml`, together with the `public_paths` entries that keep tool
+calls working. An upgrade does **not** rewrite an existing config, so a gateway
+configured before this change keeps whatever it had.
 
 ```yaml
 auth:
   enabled: true
   bearer_token: "auto"
-  public_paths: ["/health", "/metrics"]
+  public_paths: ["/health", "/mcp"]
 ```
+
+`/mcp` in `public_paths` is not optional on a single-operator install. Turning
+authentication on gates **every** path, so enabling it without that entry makes
+the MCP client you already configured start failing.
+
+### Two rules that can stop the gateway from starting
+
+**Server management requires a credential.** With `auth.enabled: false`,
+`gateway_kill_server`, `gateway_revive_server`, `gateway_reload_config` and
+`gateway_reload_capabilities` are unavailable to HTTP callers, and `/dashboard`,
+the management endpoints under `/ui/api/`, and the top-level `/api/costs` return
+`403`. Those four tools change the gateway for every session, and without a
+credential the gateway cannot tell its operator from any other caller that
+reaches the port. `gateway_set_profile` and `gateway_set_state` are not gated —
+each writes only the caller's own session. Ordinary tool invocation is
+unchanged, so local MCP clients are unaffected. A stdio caller is treated as
+admin: the client that spawned the process could edit the config file directly.
+
+**The gateway refuses to serve when its tools are reachable without a
+credential.** *Reachable* means a non-loopback bind, or a `server.public_url`
+naming a host a proxy or tunnel answers to. *Open* means authentication is off,
+or an entry in `auth.public_paths` covers the `/mcp` tool surface — public paths
+match by prefix, so `""`, `/`, `/m` and `/mcp` all count, while `/health` and
+`/metrics` do not. The refusal happens before the listener binds, so such a
+configuration never opens a port, and the message names which condition fired.
+
+Where authentication terminates in front of the gateway — a sidecar, a service
+mesh, a reverse proxy — set
+`server.allow_unauthenticated_network_bind: true`. It is logged on every start
+while it remains set.
+
+### Origin validation (CWE-346)
+
+The HTTP surface checks `Origin` and `Host` on `/mcp`. Reported by Avishai
+Gonen, Pluto Security. Without it, a web page in the operator's browser could
+reach the gateway's local port and call its tools with whatever credentials the
+gateway holds — including via a cross-origin form POST, which triggers no
+preflight. A browser form POST carries `Origin` and is refused on it. No
+content-type requirement was added, because non-browser MCP clients do not
+reliably send one.
 
 ### Bearer Token Options
 

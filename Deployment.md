@@ -13,6 +13,13 @@ The gateway is a single binary with no runtime dependencies beyond libc. Node.js
 
 ## Docker
 
+> **Next release.** The behaviour below is on `main` and is not in 3.4.0.
+
+A container binds `0.0.0.0` — that is what makes it reachable — so the
+`gateway.yaml` you mount must carry a credential, or the gateway exits before
+binding. See [[Security]]. Where authentication terminates in front of the
+gateway, set `server.allow_unauthenticated_network_bind: true` instead.
+
 ```bash
 docker run -d --name mcp-gateway \
   -p 39400:39400 \
