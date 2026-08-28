@@ -123,6 +123,14 @@ DASHBOARD (opens once, then remembered in this browser):
 The dashboard is admin-only, and a browser cannot send an `Authorization` header
 on a navigation — that link is how you get in. See [[Web Dashboard]].
 
+The link is printed only when authentication is enabled with a credential set
+**and** the gateway is bound to loopback. A config from `mcp-gateway init`
+satisfies both. With `auth.enabled: false`, or on a bind reachable from the
+network, no link appears — see [[Web Dashboard]] for what to do then.
+
+The dashboard lives at `/dashboard`. It used to be `/ui`, so an old bookmark
+will miss.
+
 ## Native stdio Mode
 
 The gateway can also run as a stdio subprocess (v2.9.0+), useful for direct integration with Claude Code or other MCP clients that prefer stdio transport:

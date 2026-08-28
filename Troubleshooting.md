@@ -97,33 +97,51 @@ Common issues:
 
 > **Next release.** The behaviour below is on `main` and is not in 3.4.0.
 
-The gateway refuses to serve when its tools are reachable without a credential.
-The startup message names which of the two conditions fired:
+The gateway refuses to serve when it is **both** reachable **and** open. Either
+condition alone is fine; it is the pair that stops startup. The startup message
+names what fired.
 
-| condition | fix |
-|---|---|
-| non-loopback bind, or a `server.public_url` naming a host a proxy answers to | set a credential; see [[Security]] |
-| `auth.enabled: false`, or a `public_paths` entry covering `/mcp` | same — public paths match by prefix, so `""`, `/`, `/m` and `/mcp` all count |
+| half | true when | fix |
+|---|---|---|
+| reachable | a non-loopback bind, or a `server.public_url` naming a host a proxy answers to | bind `127.0.0.1` and drop `public_url`, if the gateway is only for you |
+| open | `auth.enabled: false` | enable auth and set a credential |
+| open | a `public_paths` entry covering `/mcp` | remove that entry and give your MCP client the credential — a credential alone does not clear this |
 
-Where authentication terminates in front of the gateway, set
+Public paths match by prefix, so `""`, `/`, `/m` and `/mcp` all cover `/mcp`.
+`/health` and `/metrics` do not.
+
+Where authentication terminates in a proxy in front of the gateway, set
 `server.allow_unauthenticated_network_bind: true`. It is logged on every start
 while it remains set.
 
-On Kubernetes the pod stops with `CreateContainerConfigError` naming a missing
-Secret, and the container never starts, so there are no gateway logs to read.
-Create the auth Secret the chart references first.
+On Kubernetes this refusal appears as a crash loop: the container starts, logs
+the refusal, and exits. Read the message with `kubectl logs`.
+
+A `CreateContainerConfigError` is a different failure with a different cause —
+the pod references an auth Secret that does not exist in the namespace. The
+Helm chart also refuses at render time when `auth.existingSecret` is unset, so
+`helm install` fails with an explicit message before anything reaches the
+cluster.
 
 ## Dashboard Returns 403
 
-The dashboard and the management endpoints under `/ui/api/` are admin-only, so
-they return `403` with `auth.enabled: false`. Set a credential rather than
-adding `/ui` to `public_paths`. To open the dashboard in a browser, use the
-bootstrap link `serve` prints once at startup — see [[Web Dashboard]].
+The dashboard and the management endpoints under `/ui/api/` are admin-only. A
+caller the gateway cannot identify as the admin gets `403` on the management
+endpoints, and `/ui/api/status` answers with counts only, no backend names. With
+`auth.enabled: false` nobody is the admin, so that is what everyone gets.
+
+Set a credential. Adding `/ui` to `public_paths` does not help: a public path
+removes the authentication check, it does not grant admin, so the dashboard
+stays unusable and the gateway may then refuse to start. To open the dashboard,
+use the single-use link `serve` prints at startup — see [[Web Dashboard]].
 
 ## MCP Client Started Failing After Enabling Auth
 
-Enabling authentication gates **every** path. Add `/mcp` to `auth.public_paths`
-alongside `/health`:
+Enabling authentication gates **every** path, `/mcp` included.
+
+**On a loopback-only gateway** — the single-operator default — add `/mcp` to
+`auth.public_paths` alongside `/health`, which is what `mcp-gateway init` now
+writes:
 
 ```yaml
 auth:
@@ -131,6 +149,10 @@ auth:
   bearer_token: "<your token>"
   public_paths: ["/health", "/mcp"]
 ```
+
+**On a gateway reachable from the network**, do not do this — it is one of the
+two conditions that stops the gateway from starting. Give the MCP client the
+credential instead, as an `Authorization: Bearer <token>` header.
 
 ## Config Hot-Reload Not Working
 

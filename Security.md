@@ -26,7 +26,9 @@ the MCP client you already configured start failing.
 `gateway_kill_server`, `gateway_revive_server`, `gateway_reload_config` and
 `gateway_reload_capabilities` are unavailable to HTTP callers, and `/dashboard`,
 the management endpoints under `/ui/api/`, and the top-level `/api/costs` return
-`403`. Those four tools change the gateway for every session, and without a
+`403`. One endpoint answers rather than refusing: `/ui/api/status` returns a
+redacted summary — server counts, uptime and version, no backend names — so an
+unidentified caller learns the gateway is up and nothing about what it fronts. Those four tools change the gateway for every session, and without a
 credential the gateway cannot tell its operator from any other caller that
 reaches the port. `gateway_set_profile` and `gateway_set_state` are not gated —
 each writes only the caller's own session. Ordinary tool invocation is
@@ -40,6 +42,8 @@ or an entry in `auth.public_paths` covers the `/mcp` tool surface — public pat
 match by prefix, so `""`, `/`, `/m` and `/mcp` all count, while `/health` and
 `/metrics` do not. The refusal happens before the listener binds, so such a
 configuration never opens a port, and the message names which condition fired.
+It guards the listener, so it does not apply to stdio mode, which has no port
+and reaches only the client that spawned it.
 
 Where authentication terminates in front of the gateway — a sidecar, a service
 mesh, a reverse proxy — set

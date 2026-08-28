@@ -16,9 +16,24 @@ The gateway is a single binary with no runtime dependencies beyond libc. Node.js
 > **Next release.** The behaviour below is on `main` and is not in 3.4.0.
 
 A container binds `0.0.0.0` — that is what makes it reachable — so the
-`gateway.yaml` you mount must carry a credential, or the gateway exits before
-binding. See [[Security]]. Where authentication terminates in front of the
-gateway, set `server.allow_unauthenticated_network_bind: true` instead.
+`gateway.yaml` you mount must satisfy **both** conditions or the gateway exits
+before binding:
+
+- authentication enabled with a credential set, **and**
+- no `auth.public_paths` entry covering `/mcp`.
+
+An `init`-generated config satisfies the first and fails the second, because
+`init` writes `public_paths: ["/health", "/mcp"]` for loopback use. Remove the
+`/mcp` entry and give your MCP client the credential. Where authentication
+terminates in a proxy in front of the gateway, set
+`server.allow_unauthenticated_network_bind: true` instead. Full matrix in
+[[Troubleshooting]]; the rule itself is in [[Security]].
+
+The single-use dashboard link is printed only when the gateway is bound to
+loopback, so a container — which binds `0.0.0.0` — prints no link at all. There
+is no supported way to open the dashboard of a containerised gateway from the
+host browser today. Run the gateway directly on the host when you need the
+dashboard.
 
 ```bash
 docker run -d --name mcp-gateway \

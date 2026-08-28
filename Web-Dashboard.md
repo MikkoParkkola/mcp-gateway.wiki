@@ -83,7 +83,14 @@ management surface to anything that can reach the port.
 ### Opening it in a browser
 
 A browser cannot attach an `Authorization` header to a navigation, so `serve`
-prints a link once at startup:
+prints a link once at startup — when authentication is enabled with a credential
+set and the gateway is bound to loopback. On a network bind, or with
+`auth.enabled: false`, nothing is printed: there is no admin to let in, and a
+single-use link travelling over a network is not the same object as one printed
+on the operator's own terminal. Adding `/ui` to `public_paths` is not a way
+around it — a public path skips the authentication check, it does not make the
+caller an admin, so the dashboard stays unusable and the gateway may then refuse
+to start.
 
 ```
 DASHBOARD (opens once, then remembered in this browser):
