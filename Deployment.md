@@ -16,11 +16,15 @@ The gateway is a single binary with no runtime dependencies beyond libc. Node.js
 > **Next release.** The behaviour below is on `main` and is not in 3.4.0.
 
 A container binds `0.0.0.0` — that is what makes it reachable — so the
-`gateway.yaml` you mount must satisfy **both** conditions or the gateway exits
-before binding:
+`gateway.yaml` you mount must keep the tool surface closed to callers without a
+credential, or the gateway exits before binding. The usual way is **both** of:
 
 - authentication enabled, **and**
 - no `auth.public_paths` entry covering `/mcp`.
+
+mTLS satisfies it too — `mtls.enabled` with either `require_client_cert` or a
+non-empty policy list — and so does `agent_auth.enabled`, since neither admits a
+caller without a credential.
 
 An `init`-generated config satisfies the first and fails the second, because
 `init` writes `public_paths: ["/health", "/mcp"]` for loopback use. Remove the
