@@ -110,6 +110,11 @@ names what fired.
 Public paths match by prefix, so `""`, `/`, `/m` and `/mcp` all cover `/mcp`.
 `/health` and `/metrics` do not.
 
+The `open` rows describe the standard authentication path. Two other
+configurations demand a credential before any tool call, and the gateway starts
+on either: `mtls.enabled` with `require_client_cert` or a non-empty policy list,
+and `agent_auth.enabled`.
+
 Where authentication terminates in a proxy in front of the gateway, set
 `server.allow_unauthenticated_network_bind: true`. It is logged on every start
 while it remains set.

@@ -44,7 +44,10 @@ credential.** *Reachable* means a non-loopback bind, or a `server.public_url`
 naming a host a proxy or tunnel answers to. *Open* means authentication is off,
 or an entry in `auth.public_paths` covers the `/mcp` tool surface — public paths
 match by prefix, so `""`, `/`, `/m` and `/mcp` all count, while `/health` and
-`/metrics` do not. The refusal happens before the listener binds, so such a
+`/metrics` do not. A tool surface behind mTLS — `mtls.enabled` with either
+`require_client_cert` or a non-empty policy list — or behind `agent_auth` is not
+open either way, because neither admits a caller without a credential. The
+refusal happens before the listener binds, so such a
 configuration never opens a port, and the message names which condition fired.
 It guards the listener, so it does not apply to stdio mode, which has no port
 and reaches only the client that spawned it.
