@@ -13,7 +13,7 @@ Config values support `${VAR}` and `${VAR:-default}` expansion. Use `env_files:`
 > with a warning, so a typo cost one missing variable and usually surfaced later somewhere
 > unrelated. The offending text is deliberately withheld from the error, because env files carry
 > secrets. Before upgrading a production gateway, start it once against your real env files in a
-> throwaway environment -- see the [4.0 upgrade guide](https://github.com/MikkoParkkola/mcp-gateway/blob/main/docs/UPGRADING-4.0.md).
+> throwaway environment -- see the 4.0 upgrade guide (`docs/UPGRADING-4.0.md`).
 
 ## Server
 
@@ -52,8 +52,7 @@ Config values support `${VAR}` and `${VAR:-default}` expansion. Use `env_files:`
 > "Equivalents" is matched on the backend's own wording as well as the status code, and the
 > boundary is deliberate: a capacity failure phrased as a throttle -- for example `request
 > throttled: upstream out of capacity` -- is still treated as rate limiting and is therefore
-> still exempt. Narrowing that needs a separate rate-limit signal and is not in 4.0.0 ([4.0
-> upgrade guide](https://github.com/MikkoParkkola/mcp-gateway/blob/main/docs/UPGRADING-4.0.md)).
+> still exempt. Narrowing that needs a separate rate-limit signal and is not in 4.0.0 (4.0 upgrade guide (`docs/UPGRADING-4.0.md`)).
 
 ### Retry
 

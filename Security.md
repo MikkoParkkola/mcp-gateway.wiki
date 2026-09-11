@@ -225,8 +225,7 @@ every caller's request.
 > are not migrated, and nothing is silently reused under a new key: each OAuth backend simply
 > re-authenticates on its next use, once. No config change is needed. If your deployment is
 > unattended, trigger each backend deliberately rather than meeting the authorization prompt on a
-> user's first call. Rolling back to 3.x costs one more re-authorization in the other direction --
-> see the [4.0 upgrade guide](https://github.com/MikkoParkkola/mcp-gateway/blob/main/docs/UPGRADING-4.0.md).
+> user's first call. See `docs/UPGRADING-4.0.md`.
 
 Two config flags let you opt back into shared-credential behavior when it's
 intentional:
