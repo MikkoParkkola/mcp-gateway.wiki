@@ -65,7 +65,7 @@ Source files live in `src/`. Each module is kept to 800 LOC or fewer.
 | **gateway** | Core server: axum router, request handling, session management |
 | **backend** | Backend lifecycle: spawn, connect, health tracking, tool caching |
 | **transport** | Wire protocols: stdio subprocess I/O, HTTP client, SSE streaming, WebSocket |
-| **protocol** | MCP JSON-RPC types, version negotiation (2024-10-07 through 2025-11-25) |
+| **protocol** | MCP JSON-RPC types, version negotiation (2024-11-05 through 2025-11-25); revision 2026-07-28 on the stateless `POST /mcp` path |
 | **config** | YAML + env config loading via figment, `${VAR}` expansion |
 | **capability** | REST-to-MCP bridge: load YAML definitions, execute HTTP calls, hot-reload |
 | **cache** | Response cache with TTL eviction and per-capability overrides |

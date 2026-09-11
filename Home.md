@@ -34,7 +34,7 @@ MCP Gateway sits between your AI client and your tools. Instead of loading hundr
 | Startup time | ~8ms |
 | Binary size | ~12-13 MB |
 | Feature flags | 7 (all compile-time gated) |
-| MCP protocol version | 2025-11-25 (latest) |
+| MCP protocol version | negotiates up to 2025-11-25; 2026-07-28 on stateless `POST /mcp` |
 
 ## What's New (since March 2026)
 
@@ -59,3 +59,11 @@ MCP Gateway sits between your AI client and your tools. Instead of loading hundr
 - [Releases](https://github.com/MikkoParkkola/mcp-gateway/releases)
 - [Glama.ai Server Page](https://glama.ai/mcp/servers/MikkoParkkola/mcp-gateway)
 - [MCP Protocol Specification](https://modelcontextprotocol.io/)
+
+## License
+
+mcp-gateway is licensed under [PolyForm Noncommercial
+1.0.0](https://github.com/MikkoParkkola/mcp-gateway/blob/main/LICENSES.md). From v4.0.0 this
+single license covers the whole repository; the earlier MIT-licensed core and its per-file
+carve-out were retired. Commercial use requires a separate license — see
+[COMMERCIAL.md](https://github.com/MikkoParkkola/mcp-gateway/blob/main/COMMERCIAL.md).
