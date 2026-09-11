@@ -164,6 +164,14 @@ auth:
 two conditions that stops the gateway from starting. Give the MCP client the
 credential instead, as an `Authorization: Bearer <token>` header.
 
+## Gateway Refuses to Start, Naming an Env File
+
+> **New in 4.0.0 (unreleased).** `Failed to parse env file
+> <path> line <n>: the line is not a KEY=value assignment.` means exactly that -- fix the line the
+> error names. The line's text is withheld on purpose, because env files carry secrets. In 3.x the
+> same line was skipped with a warning and the gateway started anyway, so a file that "worked" for
+> months can hold a bad line that never mattered until now. See the [4.0 upgrade guide](https://github.com/MikkoParkkola/mcp-gateway/blob/main/docs/UPGRADING-4.0.md).
+
 ## Config Hot-Reload Not Working
 
 1. Check that the gateway has read permissions on the config/capability files

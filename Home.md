@@ -38,6 +38,8 @@ MCP Gateway sits between your AI client and your tools. Instead of loading hundr
 
 ## What's New (since March 2026)
 
+- **v4.0.0 (not yet released): four behaviour changes on upgrade.** OAuth credentials are stored per issuer, so each OAuth backend re-authorizes once; a line that cannot be parsed in a file listed under `env_files:` refuses the start instead of being skipped; protocol `2024-10-07` is no longer advertised (nothing is rejected -- it was never a revision the MCP specification defined); and rate-limited backend responses no longer count toward the circuit breaker. The [4.0 upgrade guide](https://github.com/MikkoParkkola/mcp-gateway/blob/main/docs/UPGRADING-4.0.md) covers each one and what, if anything, you need to do.
+
 - **v3.0.0: Per-user OAuth isolation is now the fail-closed default** for gateways with `auth.enabled: true`. A backend requiring per-user OAuth identity refuses a call lacking one instead of serving a shared, gateway-held token. See [[Security]] and the [upgrade guide](https://github.com/MikkoParkkola/mcp-gateway/blob/main/docs/UPGRADING-3.0.md) if you're running a shared or multi-user gateway.
 - **100+ capabilities** across 16 categories (was 42). New categories: knowledge, media, infrastructure, security, search, developer, google, linear, productivity, automation, verification.
 - **Cost Governance** -- per-tool, per-key, daily budgets with log/notify/block thresholds. Dashboard at `/ui#costs`.

@@ -8,6 +8,13 @@ Configuration is loaded from three sources. Later sources override earlier ones:
 
 Config values support `${VAR}` and `${VAR:-default}` expansion. Use `env_files:` to load `.env` files automatically.
 
+> **Changed in 4.0.0 (unreleased).** A line that cannot be parsed in a file listed under
+> `env_files:` refuses the start and names the file and line number. Earlier releases skipped it
+> with a warning, so a typo cost one missing variable and usually surfaced later somewhere
+> unrelated. The offending text is deliberately withheld from the error, because env files carry
+> secrets. Before upgrading a production gateway, start it once against your real env files in a
+> throwaway environment -- see the [4.0 upgrade guide](https://github.com/MikkoParkkola/mcp-gateway/blob/main/docs/UPGRADING-4.0.md).
+
 ## Server
 
 | Field | Type | Default | Description |
@@ -35,6 +42,18 @@ Config values support `${VAR}` and `${VAR:-default}` expansion. Use `env_files:`
 | `failure_threshold` | u32 | `5` | Consecutive failures before opening |
 | `success_threshold` | u32 | `3` | Successes needed to close from half-open |
 | `reset_timeout` | duration | `30s` | Time in open state before testing recovery |
+
+> **Changed in 4.0.0 (unreleased).** Rate-limited backend responses -- HTTP 429 and its equivalents
+> -- no longer count toward `failure_threshold` or the error budgets
+> ([#475](https://github.com/MikkoParkkola/mcp-gateway/issues/475)). A backend applying backpressure
+> correctly is no longer tripped open and taken out of rotation. The other side of that trade: a
+> genuinely broken backend that happens to answer 429 now stays in rotation longer.
+>
+> "Equivalents" is matched on the backend's own wording as well as the status code, and the
+> boundary is deliberate: a capacity failure phrased as a throttle -- for example `request
+> throttled: upstream out of capacity` -- is still treated as rate limiting and is therefore
+> still exempt. Narrowing that needs a separate rate-limit signal and is not in 4.0.0 ([4.0
+> upgrade guide](https://github.com/MikkoParkkola/mcp-gateway/blob/main/docs/UPGRADING-4.0.md)).
 
 ### Retry
 
