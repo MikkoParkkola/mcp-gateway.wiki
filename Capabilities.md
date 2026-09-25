@@ -76,6 +76,14 @@ params:
 
 Supports: `{param}` (input params), `{env.VAR}` (environment variables), `{keychain.name}` (OS keychain).
 
+> **Changed in 4.0.0 (unreleased).**
+> - A call whose arguments carry a key that `schema.input` does not declare is refused, nested
+>   objects and arrays included. A top-level `additionalProperties: true` is honoured (item 31).
+> - `metadata.read_only: true` decides which identity-grant scope a call needs: `read` for a
+>   read-only capability, `execute` otherwise (item 13).
+>
+> See the [4.0 upgrade guide](https://github.com/MikkoParkkola/mcp-gateway/blob/docs/ranking-1-release-line/docs/UPGRADING-4.0.md).
+
 ## Hot Reload
 
 Drop a YAML file into a capability directory and it is live within ~500ms. Edit or remove files and changes apply automatically. No restart needed.
@@ -176,26 +184,26 @@ To submit to the official registry, open a PR against the [mcp-gateway repositor
 
 ## Built-in Capabilities
 
-The gateway ships with **100+ capability YAML files** across **16 categories**:
+The gateway ships with **125 capability YAML files** across **16 categories** (counted on the 4.0 release line):
 
 | Category | Count | Examples |
 |----------|-------|----------|
-| **knowledge** | 15 | Weather, country info, holidays, Hacker News, Semantic Scholar, GitHub repos |
+| **knowledge** | 22 | Weather, country info, holidays, Hacker News, Semantic Scholar, GitHub repos, Wayback Machine, Internet Archive |
 | **google** | 21 | Gmail, Calendar, Drive, Contacts, YouTube, Tasks |
 | **productivity** | 25 | GWS integrations, Notion, Jira, Salesforce, Confluence, GitHub PRs |
 | **linear** | 13 | Issues, projects, teams, webhooks, comments |
 | **finance** | 6 | ECB exchange rates, stock quotes, Stripe payments, PRH company registry |
 | **entertainment** | 4 | Jokes, quotes, trivia, MusicBrainz |
-| **media** | 4 | Audio transcription, text-to-speech, image-to-text, URL screenshots |
+| **media** | 10 | Audio transcription, text-to-speech, image-to-text, URL screenshots, video and avatar generation |
 | **communication** | 2 | Gmail send, Slack post |
 | **utility** | 3 | Random user, UUID generation, GitHub issues |
 | **food** | 1 | OpenFoodFacts product lookup |
 | **security** | 2 | Cisco scanner, PyGhidra reverse engineering |
 | **infrastructure** | 1 | Cloudflare management |
 | **search** | 1 | Trawl web extraction |
-| **automation** | 1 | Desktop event bus |
+| **automation** | 6 | Desktop event bus, agent message bus (publish, subscribe, pull), agent search |
 | **verification** | 2 | Metacognition, Pact contracts |
-| **examples** | 4 | Tutorial capabilities (weather, GitHub, Linear) |
+| **examples** | 6 | Tutorial capabilities (weather, GitHub, Linear, JSON-RPC) |
 
 Many knowledge and utility capabilities require no API key at all. See [[Knowledge Capabilities]] for details on the `knowledge/` category.
 
