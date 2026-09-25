@@ -4,7 +4,7 @@
 
 | Requirement | Minimum | Recommended |
 |-------------|---------|-------------|
-| Rust | 1.88+ (edition 2024) | Latest stable |
+| Rust (to build from source) | 1.95+ (edition 2024) on the 4.0 line | Latest stable |
 | OS | Linux (x86_64, aarch64), macOS (ARM64) | Linux for production |
 | Memory | 64 MB | 256 MB+ (scales with backends) |
 | Disk | 100 MB (binary + config) | 300 MB (with capabilities) |
@@ -45,8 +45,17 @@ docker run -d --name mcp-gateway \
   -v ./gateway.yaml:/config.yaml:ro \
   -v ./capabilities:/capabilities:ro \
   -e TAVILY_API_KEY=tvly-xxx \
-  ghcr.io/mikkoparkkola/mcp-gateway:latest
+  ghcr.io/mikkoparkkola/mcp-gateway:latest \
+  --config /config.yaml --host 0.0.0.0
 ```
+
+The image's default command binds `127.0.0.1`, which a published port cannot reach,
+so pass `--host 0.0.0.0` as above.
+
+> **Changed in 4.0.0 (unreleased).** The container runs as UID 1001 and refuses a
+> config or env file that other users can read. `chmod 600` the mounted
+> `gateway.yaml` and `chown 1001` it; the bind mount keeps the host's mode and
+> owner (item 35 of the [4.0 upgrade guide](https://github.com/MikkoParkkola/mcp-gateway/blob/docs/ranking-1-release-line/docs/UPGRADING-4.0.md)).
 
 ### Docker Compose
 
@@ -55,6 +64,7 @@ services:
   mcp-gateway:
     image: ghcr.io/mikkoparkkola/mcp-gateway:latest
     restart: unless-stopped
+    command: ["--config", "/config.yaml", "--host", "0.0.0.0", "--port", "39400"]
     ports: ["39400:39400"]
     volumes:
       - ./gateway.yaml:/config.yaml:ro
@@ -63,14 +73,22 @@ services:
       MCP_GATEWAY_LOG_LEVEL: info
       MCP_GATEWAY_LOG_FORMAT: json
     healthcheck:
-      test: ["CMD", "wget", "--spider", "-q", "http://localhost:39400/health"]
+      test: ["CMD", "wget", "--spider", "-q", "http://127.0.0.1:39400/livez"]
       interval: 30s
       timeout: 5s
       retries: 3
+      start_period: 5s
     deploy:
       resources:
         limits: { memory: 512M, cpus: "1.0" }
 ```
+
+The healthcheck reads `/livez` on `127.0.0.1`. `/health` answers 503 whenever any
+backend is down, which is no reason to restart the gateway, and on a `0.0.0.0` bind
+with no `server.public_url` the Host check refuses `localhost`. `/livez` and
+`/readyz` are new in 4.0.0 (unreleased); on 3.x, keep `/health`. Set
+`server.public_url` to the URL clients use (for example `http://localhost:39400`)
+so requests by hostname pass the Host check.
 
 ## Systemd
 
@@ -112,6 +130,7 @@ sudo cp target/release/mcp-gateway /usr/local/bin/
 sudo mkdir -p /etc/mcp-gateway
 sudo cp gateway.yaml /etc/mcp-gateway/
 sudo chown -R mcp-gateway:mcp-gateway /etc/mcp-gateway
+sudo chmod 600 /etc/mcp-gateway/gateway.yaml   # 4.0 refuses a file others can read
 sudo systemctl daemon-reload
 sudo systemctl enable --now mcp-gateway
 ```
@@ -141,6 +160,12 @@ server {
     }
     location /health  { proxy_pass http://mcp_gateway; }
     location /ui      { proxy_pass http://mcp_gateway; }
+    # /metrics checks its own bearer (server.metrics_token); pass the
+    # Authorization header through. The allow-list is defence in depth.
+    location /metrics {
+        allow 10.0.0.0/8; deny all;
+        proxy_pass http://mcp_gateway;
+    }
 }
 ```
 
@@ -156,25 +181,32 @@ gateway.example.com {
 
 Caddy auto-provisions TLS via Let's Encrypt. `flush_interval -1` disables buffering for SSE.
 
-## Tunnel Mode
+## Tunnels
 
-Expose the gateway without opening firewall ports:
-
-- **Tailscale**: Private tailnet access via `tailscale serve`, optional public access via `tailscale funnel`. Zero-trust auth via Tailscale identity headers.
-- **pipenet**: HTTPS tunnel via relay server for NAT traversal.
-
-See [[Configuration]] for tunnel config options.
+The gateway has no built-in tunnel and no `tunnel:` config key (from 4.0.0,
+unreleased, such a block fails the load). To expose it without opening firewall
+ports, run a tunnel in front of it, such as `tailscale serve` or `cloudflared`, and
+treat that tunnel as the reverse proxy above. To take caller identity from the
+proxy, configure `security.caller_identity` (see [[Security]]).
 
 ## Health Checks
 
 | Endpoint | Auth | Description |
 |----------|------|-------------|
-| `/health` | No (public) | Backend status, circuit breaker state |
-| `/ui/api/status` | Configurable | JSON API for dashboards |
+| `/livez` | Same as `/health` | 200 while the process serves; never reads backend health. Liveness probes and container healthchecks. **4.0.0 (unreleased)** |
+| `/readyz` | Same as `/health` | 200 once the config is loaded and the listener is up; never reads backend health. Readiness and startup probes. **4.0.0 (unreleased)** |
+| `/health` | No (public by default) | `status` and `version`; authenticated admin callers also see backend status and circuit breaker state |
+| `/ui/api/status` | Redacted unless admin | JSON API for dashboards |
+
+> **Changed in 4.0.0 (unreleased).** Point probes and load balancer checks at
+> `/livez` and `/readyz`. `/health` answers 503 when any backend is down, so a probe
+> on it takes the whole gateway out for one bad upstream. `/health` stays the place
+> to read backend state. A non-admin `/health` returns `status` and `version` only
+> (items 10 and 15).
 
 ```bash
 # Load balancer probe
-curl -sf http://localhost:39400/health > /dev/null
+curl -sf http://127.0.0.1:39400/readyz > /dev/null
 
 # Alert on broken backends
 curl -s http://localhost:39400/health | jq '.backends | to_entries[] | select(.value.circuit_state != "Closed")'
@@ -192,27 +224,89 @@ Includes: timestamp, level, span context, backend name, request ID, latency, cir
 
 ### Prometheus Metrics
 
-Build with `--features metrics`, scrape `/metrics`:
+Included in a default build (`metrics` feature).
 
-- `mcp_gateway_requests_total` -- count per backend/tool
-- `mcp_gateway_request_duration_seconds` -- latency histogram
-- `mcp_gateway_circuit_breaker_state` -- state gauge
-- `mcp_gateway_rate_limiter_rejections_total` -- rejection count
-- `mcp_gateway_active_connections` -- current connections
+> **Changed in 4.0.0 (unreleased).** `/metrics` needs its own scrape token. In 3.x it
+> answered anyone who could reach the port. It now answers only
+> `Authorization: Bearer <server.metrics_token>` and returns 401 until the token is
+> set. The admin bearer is refused, and the scrape token opens nothing else. The
+> token is read at startup, so a change needs a restart (item 33 of the
+> [4.0 upgrade guide](https://github.com/MikkoParkkola/mcp-gateway/blob/docs/ranking-1-release-line/docs/UPGRADING-4.0.md#33-metrics-requires-its-own-scrape-token)).
+
+```yaml
+server:
+  metrics_token: env:MCP_GATEWAY_METRICS_TOKEN
+```
+
+A missing or empty `env:` variable does not stop startup: the gateway logs a
+warning and `/metrics` answers 401. Give Prometheus the token in a **dedicated**
+scrape job:
+
+```yaml
+scrape_configs:
+  - job_name: mcp-gateway
+    authorization:
+      type: Bearer
+      credentials_file: /etc/prometheus/mcp-gateway-metrics-token
+    static_configs:
+      - targets: ["mcp-gateway:39400"]
+```
+
+Do not add the token to a generic annotation-driven `kubernetes-pods` job; that
+job would send it to every annotated pod in the cluster. With the Helm chart, set
+`metrics.existingSecret` (key `metrics.secretKey`, default `token`) to the Secret
+holding the token. The chart then renders `server.metrics_token` and the
+`prometheus.io/*` annotations; without it the chart renders no annotations.
+`metrics.serviceMonitor.enabled: true` renders a prometheus-operator
+ServiceMonitor that sends the token through `bearerTokenSecret`.
+
+Useful series:
+
+- `mcp_backend_requests_total` -- requests per backend
+- `mcp_backend_request_duration_seconds` -- backend latency histogram
+- `mcp_backend_circuit_state` -- circuit breaker state per backend
+- `mcp_circuit_breaker_opened_total` -- breaker trips
+- `mcp_tool_invocations_total`, `mcp_tool_invocation_duration_seconds` -- per-tool calls and latency
+- `mcp_cache_hits_total` -- response cache hits
+- `mcp_jsonrpc_requests_total` -- JSON-RPC requests by method
 
 ### CLI Stats
 
 ```bash
-mcp-gateway stats --url http://127.0.0.1:39400 --price 15.0
+mcp-gateway stats --url http://127.0.0.1:39400
 ```
+
+> **Changed in 4.0.0 (unreleased).** `--price` and the savings estimates are gone;
+> compute cost from `total_cached_tokens` yourself (item 9). `gateway_get_stats` is
+> admin-only, and `mcp-gateway stats` sends no credential, so against an
+> authenticated gateway call the tool with an admin key instead (item 15).
 
 ## Scaling
 
-A single instance handles thousands of RPS with sub-2ms routing overhead. For horizontal scaling (organizational isolation), each instance is independent with no shared state. Stdio backends run per-instance; HTTP/SSE backends can be shared.
+For horizontal scaling, each instance is independent with no shared state. Stdio backends run per-instance; HTTP/SSE backends can be shared. Task records are per instance too, so a task created on one replica is unknown to another: run one replica if your clients use the task API.
+
+## Kubernetes (Helm)
+
+> **Changed in 4.0.0 (unreleased).** Earlier chart releases could not start a pod.
+> The 4.0 chart starts, with these defaults to know about (items 21 and 35):
+>
+> - `config.backends` is a map (`{}`), not a list.
+> - `podSecurityContext.fsGroup: 1001` and `configVolume.defaultMode: 288` (octal
+>   `0440`) make the projected config pass the file-permission check. Override both
+>   together if you run another UID.
+> - Probes use `/livez` and `/readyz`.
+> - Task records live in an `emptyDir` and do not survive a pod replacement. The chart
+>   runs two replicas by default; set `replicaCount: 1` if clients use the task API.
+> - `/metrics` is scraped only once `metrics.existingSecret` is set (see above).
 
 ## Backup and Recovery
 
-The gateway is **stateless**. No database. Redeploy the binary with the same config to restore full functionality. Startup takes ~8ms; backends reconnect automatically.
+The gateway has no database. Redeploy the binary with the same config to restore
+routing; backends reconnect automatically. It does keep some local state that a
+redeploy loses unless you keep it: OAuth tokens and other data under
+`~/.mcp-gateway/`, the task store, and the governance audit log (next to the
+config, or under `control_plane.store_dir`). OAuth backends re-authorize once if
+their tokens are lost.
 
 | Item | Location |
 |------|----------|
@@ -220,3 +314,4 @@ The gateway is **stateless**. No database. Redeploy the binary with the same con
 | Capabilities | `capabilities/` directory |
 | Secrets | `/etc/mcp-gateway/env` |
 | TLS certs | `/etc/mcp-gateway/tls/` |
+| OAuth tokens and local state | `~/.mcp-gateway/` of the gateway's user |
