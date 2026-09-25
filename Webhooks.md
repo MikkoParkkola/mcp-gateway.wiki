@@ -21,6 +21,10 @@ webhooks:
 
 Webhook routes are served on the gateway's main listener (default port `39400`).
 
+> **Changed in 4.0.0 (unreleased).** Webhook bodies are capped by `server.max_body_size`
+> (default 10 MiB), up from the fixed 2 MiB of earlier releases. Lower it if you relied on the
+> smaller cap (item 39 of the [4.0 upgrade guide](https://github.com/MikkoParkkola/mcp-gateway/blob/docs/ranking-1-release-line/docs/UPGRADING-4.0.md)).
+
 ## Defining Webhooks
 
 Webhooks are defined in capability YAML files:
