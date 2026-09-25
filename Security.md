@@ -186,6 +186,25 @@ mtls:
   require_client_cert: true
 ```
 
+### Plain HTTP on a network bind
+
+> **Changed in 4.0.0 (unreleased).** A gateway that accepts a credential over plain HTTP on a
+> network-reachable listener refuses to start. That is: a non-loopback bind, or a
+> `server.public_url` whose host is not loopback; `auth`, `agent_auth` or `key_server` enabled;
+> and `mtls` off. Enable `mtls`, or set `server.cleartext_http` to say who protects the traffic:
+>
+> - `tls_terminated_upstream`: a reverse proxy, ingress or tunnel terminates TLS in front of the
+>   gateway, and nothing else reaches its plain-HTTP port.
+> - `cluster_internal`: callers reach the pod only by its Kubernetes Service name.
+>   `server.public_url` must be `<svc>.<ns>.svc` or `<svc>.<ns>.svc.<cluster domain>`
+>   (`server.cluster_domain`, default `cluster.local`).
+> - `host_local_publish`: a container binds `0.0.0.0` and the host publishes the port on
+>   `127.0.0.1` only.
+>
+> Any value other than `refuse` (the default) is logged at WARN on every start. The check also
+> runs on reload. `allow_unauthenticated_network_bind` does not satisfy it, because it covers
+> authentication, not encryption. See item 38 of the [4.0 upgrade guide](https://github.com/MikkoParkkola/mcp-gateway/blob/docs/ranking-1-release-line/docs/UPGRADING-4.0.md).
+
 ## Backend transport security
 
 > **Changed in 4.0.0 (unreleased).** An OAuth backend must be reached over TLS or on loopback;
