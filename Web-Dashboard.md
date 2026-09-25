@@ -6,25 +6,26 @@ The gateway includes an embedded web UI served from the same binary and port. No
 
 | Path | Description |
 |------|-------------|
-| `/ui` | Single-page dashboard with live status, searchable tool list, server health, and config viewer |
+| `/ui` | Single-page dashboard with live status, searchable tool list, server management, control plane, capabilities, config viewer and costs |
 | `/ui#costs` | Cost tracking tab: aggregate spend, per-key and per-session breakdowns |
-| `/dashboard` | Operator dashboard with backend health matrix, cache hit rates, and top tools |
+| `/dashboard` | Operator dashboard with backend health, cache hit rate, and top tools |
 | `/ui/api/status` | JSON API for programmatic monitoring |
 | `/ui/api/costs` | JSON API for cost data (admin-only, requires `cost-governance` feature) |
 | `/ui/api/reload` | Trigger config reload (returns `restart_required` for listener changes) |
 
-Both dashboards auto-refresh every 5 seconds via htmx. The UI is server-rendered HTML -- no JavaScript framework required.
+Both dashboards refresh every 5 seconds. `/ui` is one static page whose script polls the `/ui/api/*` endpoints; `/dashboard` is rendered on the server and reloads itself.
 
 ## Main Dashboard (`/ui`)
 
-The main dashboard provides five views (htmx SPA with hash routing):
+The main dashboard provides seven views (single page with hash routing):
 
 - **Dashboard**: Gateway version, uptime, total backends, total tools
 - **Tools**: Searchable tool list across all backends by name or description
-- **Servers**: Per-backend status with circuit breaker state
-- **Capabilities**: Browse and search all capability YAML definitions
-- **Config**: Current gateway configuration with YAML editor (line numbers)
-- **Costs** (`/ui#costs`): Aggregate spend, per-key breakdowns, per-session breakdowns with stat cards and tables
+- **Servers**: Per-backend status with circuit breaker state; add, edit, remove and revive backends
+- **Control Plane**: Governance state, grants, policies and the governance audit log (read-only in 4.0.0, see below)
+- **Capabilities**: Browse, create, edit and delete capability YAML definitions; import an OpenAPI spec
+- **Config**: Current gateway configuration (read-only view) and a Hot Reload button
+- **Costs** (`/ui#costs`): Totals for sessions, keys, calls, tokens and estimated cost, plus per-key and per-session tables
 
 Access at: [http://localhost:39400/ui](http://localhost:39400/ui)
 
@@ -32,10 +33,10 @@ Access at: [http://localhost:39400/ui](http://localhost:39400/ui)
 
 The operator dashboard shows:
 
-- **Backend health matrix**: All backends with status, transport type, tool count
-- **Cache hit rates**: Per-backend cache performance
-- **Top tools**: Most frequently invoked tools
-- **Request metrics**: Total requests, errors, and latency
+- **Backend health**: Each backend's status, p50 latency, error rate and tool count
+- **Cache hit rate**: Gateway-wide hits and misses
+- **Top tools**: The 50 most frequently invoked tools with their call counts
+- **Summary**: Active sessions, total calls and average latency
 
 Access at: [http://localhost:39400/dashboard](http://localhost:39400/dashboard)
 
@@ -44,8 +45,10 @@ Access at: [http://localhost:39400/dashboard](http://localhost:39400/dashboard)
 For programmatic monitoring, use the JSON API:
 
 ```bash
-curl http://localhost:39400/ui/api/status | jq .
+curl -H "Authorization: Bearer $TOKEN" http://localhost:39400/ui/api/status | jq .
 ```
+
+Without an admin credential the response carries only server counts, uptime and version.
 
 ## Disabling the Dashboard
 
@@ -63,10 +66,26 @@ The web UI exposes management endpoints at `/ui/api/*`:
 |----------|--------|-------------|
 | `/ui/api/status` | GET | Server status JSON |
 | `/ui/api/costs` | GET | Cost governance data (admin-only) |
+| `/ui/api/tools` | GET | Tool list |
+| `/ui/api/config` | GET | Current configuration |
 | `/ui/api/reload` | POST | Trigger config/capability reload |
-| `/ui/api/servers` | GET/POST/DELETE | Server management |
-| `/ui/api/capabilities` | GET/POST | Capability management |
-| `/ui/api/import` | POST | OpenAPI import |
+| `/ui/api/backends` | POST | Add a backend |
+| `/ui/api/backends/{name}` | PATCH/DELETE | Update or remove a backend |
+| `/ui/api/backends/{name}/revive` | POST | Revive a failed backend |
+| `/ui/api/registry`, `/ui/api/registry/search` | GET | Browse the server registry |
+| `/ui/api/capabilities` | GET/POST | List or create capabilities |
+| `/ui/api/capabilities/{name}` | GET/PUT/DELETE | Read, replace or delete a capability |
+| `/ui/api/import/openapi/preview`, `/ui/api/import/openapi` | POST | Preview or run an OpenAPI import |
+| `/ui/api/control-plane` | GET | Control-plane snapshot |
+| `/ui/api/control-plane/grants`, `/policies`, `/decisions` | POST | Refused with 409 in 4.0.0 (see below) |
+
+> **Changed in 4.0.0 (unreleased).** The Control Plane page is read-only. Grant, policy and
+> decision writes return **409** and write nothing: grants were never enforced from this store.
+> Change grants with `mcp-gateway identity grants grant|revoke|list`, and policies under
+> `security.sanitize_input` and `security.ssrf_protection` in the config. Leave the existing
+> `store/grants.json` and `store/policies.json` files on disk. The store location can be set with
+> `control_plane.store_dir`; `GET /ui/api/control-plane` reports `mutation_disabled_reason` and
+> `base_source`. See [[Upgrading to 4.0]], items 22 and 25.
 
 ## Authentication
 
