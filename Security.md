@@ -24,6 +24,12 @@ that sends the credential as an `Authorization: Bearer` header needs no public
 `/mcp`, and on a gateway reachable from the network that entry is one of the two
 conditions that stop the gateway from starting.
 
+> **Changed in 4.0.0 (unreleased).** A public `/mcp` no longer admits an anonymous
+> `subscriptions/listen` stream: it gets HTTP 401. Other methods on a public `/mcp` are unchanged.
+> `logging/setLevel` needs an admin key on `/mcp` and `/mcp/{name}`, and with authentication off it
+> is refused to every HTTP caller. See items 23 and 26 of the
+> [4.0 upgrade guide](https://github.com/MikkoParkkola/mcp-gateway/blob/docs/ranking-1-release-line/docs/UPGRADING-4.0.md).
+
 ### Two rules that can stop the gateway from starting
 
 **Server management requires a credential.** With `auth.enabled: false`,
@@ -71,7 +77,7 @@ reliably send one.
 
 | Value | Behavior |
 |-------|----------|
-| `"auto"` | Generate a random token (logged at startup) |
+| `"auto"` | Generate a random token at each start. Only a fingerprint is logged, never the token itself |
 | `"env:VAR_NAME"` | Read from an environment variable |
 | `"literal-value"` | Use a literal string |
 
@@ -89,8 +95,21 @@ auth:
       backends: ["tavily"]
     - key: "env:CLIENT_B_KEY"
       name: "Client B"
-      backends: []  # all backends
+      backends: ["*"]  # all backends
 ```
+
+> **Changed in 4.0.0 (unreleased).**
+> - `"*"` is the only wildcard. A key with no `backends`, or `backends: []`, reaches **no**
+>   backend; in 3.x it reached all of them. The gateway still starts and logs one warning per
+>   such key (item 32).
+> - Every key needs a `name` that is non-empty and unique; the name is the key's identity-grant
+>   subject (`api_key:<name>`). A missing or repeated name refuses the start (item 12).
+> - Response-cache entries and idempotency keys are kept per caller, so two keys no longer share
+>   cached results (item 14).
+> - Discovery lists only what the caller could invoke. A scoped key no longer sees other backends'
+>   tools or counts, and a non-admin `/health` returns only `status` and `version` (item 15).
+>
+> See the [4.0 upgrade guide](https://github.com/MikkoParkkola/mcp-gateway/blob/docs/ranking-1-release-line/docs/UPGRADING-4.0.md).
 
 ### Usage
 
@@ -128,45 +147,13 @@ api_keys:
 
 ## Session Sandboxing
 
-Enforce per-session resource limits and access control. Sandbox profiles are checked on every tool invocation before it reaches the backend.
-
-```yaml
-sandbox:
-  default_profile: strict
-  profiles:
-    permissive:
-      max_calls: 0          # unlimited
-      max_duration: 0        # no timeout
-    strict:
-      max_calls: 50
-      max_duration: 1800     # 30 minutes
-      allowed_backends:
-        - search
-        - knowledge
-      denied_tools:
-        - exec
-        - shell
-      max_payload_bytes: 65536
-```
-
-### Sandbox Limits
-
-| Limit | Description | `0` means |
-|-------|-------------|-----------|
-| `max_calls` | Maximum tool invocations per session | Unlimited |
-| `max_duration` | Wall-clock session timeout (seconds) | No timeout |
-| `allowed_backends` | Backend allowlist (`null` = all) | -- |
-| `denied_tools` | Tool denylist (exact match) | -- |
-| `max_payload_bytes` | Max argument payload size | Unlimited |
-
-### Enforcement
-
-The `SandboxEnforcer` runs checks in order:
-1. Session duration (cheapest, no state mutation)
-2. Backend allowlist
-3. Tool denylist
-4. Payload size
-5. Call quota (atomically incremented on success)
+Earlier versions of this page documented a top-level `sandbox:` section with
+per-session profiles. No released version reads that section: 3.x ignores it,
+and 4.0.0 (unreleased) refuses to load a config file that contains it, because
+every key must be one the gateway reads (item 29 of the
+[4.0 upgrade guide](https://github.com/MikkoParkkola/mcp-gateway/blob/docs/ranking-1-release-line/docs/UPGRADING-4.0.md)). Remove it from your config. To limit what a
+client can reach, use per-key `backends`, `allowed_tools` and `denied_tools`
+(above), routing profiles, and the global `security.tool_policy`.
 
 ## TLS / mTLS
 
@@ -198,6 +185,31 @@ mtls:
   server_key: /etc/mcp-gateway/tls/server.key
   require_client_cert: true
 ```
+
+## Backend transport security
+
+> **Changed in 4.0.0 (unreleased).** An OAuth backend must be reached over TLS or on loopback;
+> otherwise that backend fails permanently with one warning and the gateway starts without it
+> (item 7). A backend that sends credentials over plain `http://` is refused at load unless it sets
+> `allow_cleartext_credentials: true` (item 8).
+
+## Caller identity and identity grants
+
+> **Changed in 4.0.0 (unreleased).** These points refuse a 3.x config or grants file that relied
+> on the old behaviour. See items 13, 16, 17 and 27 of the [4.0 upgrade guide](https://github.com/MikkoParkkola/mcp-gateway/blob/docs/ranking-1-release-line/docs/UPGRADING-4.0.md).
+>
+> - `security.identity_grants.trust_caller_identity_headers` is replaced by
+>   `security.caller_identity`, with `mode: off`, `trusted_proxy` (list `trusted_proxies` and an
+>   `authority`) or `cloudflare_access` (`cloudflare_access.team_domain` and `audiences`, with the
+>   Access JWT verified). Identity headers from any other peer get 403.
+> - Grants match on `authority` and `subject`; the label is display text. The `write` scope is
+>   refused: rewrite it as `execute`. A `read` grant covers capabilities marked read-only.
+> - A grant bound to an exact agent names its proof source:
+>   `agent: !exact {source: mtls, id: ...}` or `{source: jwt, id: ...}`.
+> - Every key-server rule (`key_server.policies[].match`) needs an `issuer`, email and domain
+>   rules need a verified email, and `DELETE /auth/tokens` needs `issuer` as well as `subject`.
+> - Grants are managed in the grants file with `mcp-gateway identity grants`; the admin panel's
+>   grant and policy writes answer 409 (item 25).
 
 ## Secrets Management
 
@@ -269,7 +281,7 @@ Automatically detects and redacts sensitive patterns in both directions:
 - JSON Web Tokens (JWTs)
 - Generic API key patterns
 
-Redacted values are replaced with `[REDACTED]` before reaching the AI client or backend.
+Redacted values are replaced with `[REDACTED:credential]` before reaching the AI client or backend.
 
 ### Injection Detection
 
@@ -282,20 +294,33 @@ Scans tool arguments for injection attempts:
 
 ### Configuration
 
+The firewall is configured under `security.firewall` and is on by default:
+
 ```yaml
-firewall:
-  enabled: true
-  redact_credentials: true
-  detect_injections: true
-  audit_log: /var/log/mcp-gateway/firewall.ndjson
-  rules:
-    - tool: "exec_*"
-      block: true
-    - tool: "filesystem_write"
-      scan: [shell, path_traversal]
+security:
+  firewall:
+    enabled: true
+    scan_requests: true
+    scan_responses: true
+    credential_redaction: true
+    prompt_injection_detection: true
+    audit_log: /var/log/mcp-gateway/firewall.ndjson
+    rules:
+      - match: "exec_*"
+        action: block
+        reason: "no shell tools"
+      - match: "filesystem_write"
+        action: warn
+        scan: [shell_injection, path_traversal]
 ```
 
-Per-tool glob rules allow fine-grained control. Audit events are logged in NDJSON format for SIEM integration.
+Rules match tool names by glob, first match wins. `action` is `allow`, `warn` or
+`block`; `scan` limits a rule to the named scan types (empty means all). Audit
+events are logged in NDJSON format for SIEM integration.
+
+> **Changed in 4.0.0 (unreleased).** An unknown key fails the config load (item 29). A top-level
+> `firewall:` block, or the older `redact_credentials` / `detect_injections` / `tool:` / `block:`
+> spellings, is refused rather than silently ignored.
 
 ### Performance
 
@@ -311,7 +336,7 @@ Per-tool, per-key, and global daily budgets prevent runaway spending. See [[Cost
 2. **On a shared or multi-user gateway, declare your OAuth posture.** Per-user OAuth isolation is the fail-closed default (v3.0.0+); set `auth.single_user: true` for a personal gateway or `oauth.shared_account: true` on a specific backend only if the sharing is intentional.
 3. **Enable the firewall** for any deployment handling untrusted input. Credential redaction prevents accidental secret leakage.
 4. **Use allowlists** for untrusted clients (frontend apps, bots).
-5. **Use sandbox profiles** to limit session scope and prevent abuse.
+5. **Keep config and env files private.** 4.0.0 (unreleased) refuses, on Unix, a config or `env_files` file that other users can read (item 35); `chmod 600` it.
 6. **Use cost governance** to set daily budgets and prevent unexpected charges.
 7. **Use mTLS** for zero-trust environments.
 8. **Use environment variables** or keychain for secrets, never hardcode them.
