@@ -34,6 +34,7 @@ Config values support `${VAR}` and `${VAR:-default}` expansion. Use `env_files:`
 | `public_url` | string | unset | Externally reachable base URL, for a gateway behind a TLS-terminating proxy |
 | `metrics_token` | string | unset | Bearer token for `/metrics`: a literal or `env:VAR`. **4.0.0 (unreleased).** Until set, `/metrics` answers 401 |
 | `idempotency_key` | `optional` or `required` | `optional` | Whether a modern `tools/call` must carry an idempotency key. **4.0.0 (unreleased)** |
+| `replicas` | u32 | `1` | How many gateway processes you run. Above 1, startup is refused while the key server, accounts or `modern_protocol` is on. **4.0.0 (unreleased)** (item 37; see [[Deployment]]) |
 | ~~`request_timeout`~~ | duration | -- | **Removed in 4.0.0 (unreleased).** It never had an effect; set per-backend `timeout` instead ([#946](https://github.com/MikkoParkkola/mcp-gateway/pull/946)) |
 | ~~`ws_port`~~ | u16 | -- | **Removed in 4.0.0 (unreleased).** The WebSocket listener only echoed frames and never served MCP; the key now fails the load (item 34) |
 
