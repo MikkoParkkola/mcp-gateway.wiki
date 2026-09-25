@@ -6,7 +6,7 @@
 This page summarises the breaking changes. The authoritative guide, with the reasoning and exact
 error messages for each item, is
 [`docs/UPGRADING-4.0.md`](https://github.com/MikkoParkkola/mcp-gateway/blob/docs/ranking-1-release-line/docs/UPGRADING-4.0.md)
-on the release branch. Item numbers below match that guide. It has no items 18, 19 or 20.
+on the release branch. Item numbers below match that guide. It has no items 18, 19, 20 or 36.
 
 You can upgrade from any 3.x release. No migration edits your `gateway.yaml`. On the first
 `serve` after the upgrade, the gateway prints a one-time notice to stderr that lists the changes
@@ -14,9 +14,9 @@ most likely to affect you, then records the new version so the notice does not r
 
 ## Changes that stop the gateway from starting
 
-**Items 2, 8, 12, 13, 27, 29, 30, 34 and 35 refuse the start** until the config is fixed. Item 27
+**Items 2, 8, 12, 13, 27, 29, 30, 34, 35 and 37 refuse the start** until the config is fixed. Item 27
 refuses only for a bare `exact` grant under `fail_on_error: true`, or a `declared` known agent
-with agent identity on. Item 30 refuses only for a bad `GATEWAY_ATTESTATION_MODE`.
+with agent identity on. Item 30 refuses only for a bad `GATEWAY_ATTESTATION_MODE`. Item 37 refuses only above one declared replica.
 
 **Item 7 fails the one backend it names**, with a warning, and the gateway starts without that
 backend.
@@ -59,6 +59,7 @@ Read these first if you are upgrading a running deployment.
 | 33 | `/metrics` requires its own scrape token | Set `server.metrics_token` and give it to Prometheus in a dedicated scrape job |
 | 34 | The inbound WebSocket listener is removed; `server.ws_port` fails the load | Delete `server.ws_port`; connect over HTTP (`POST /mcp`) or stdio |
 | 35 | A config or env file other users can read fails the load (Unix) | `chmod 600` the file; on Kubernetes keep the chart's `fsGroup` and `defaultMode` |
+| 37 | More than one replica is refused while the key server, accounts or the modern protocol is on; the Helm chart defaults to one replica and a `Recreate` rollout | Keep one replica, or turn all three off; without the chart, set `server.replicas` to your real process count |
 
 Also in progress: `server.request_timeout` is being removed in
 [#946](https://github.com/MikkoParkkola/mcp-gateway/pull/946), which is still open. The setting
@@ -73,6 +74,8 @@ never had an effect. Bound calls with each backend's `timeout` instead.
 - Delete `server.ws_port`, `backends.<name>.idle_timeout` and
   `security.identity_grants.trust_caller_identity_headers` if present (items 34, 29 and 16).
 - Set `server.metrics_token` before your next scrape (item 33).
+- If you run more than one replica, turn off the key server, accounts and the modern protocol,
+  or go back to one replica; on Helm, expect a brief outage on upgrade (item 37).
 - Plan when each OAuth backend will re-authorize, rather than finding out on a user's first
   call (item 1).
 
