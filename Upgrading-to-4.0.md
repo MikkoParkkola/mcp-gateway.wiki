@@ -14,10 +14,11 @@ most likely to affect you, then records the new version so the notice does not r
 
 ## Changes that stop the gateway from starting
 
-**Items 2, 8, 12, 13, 27, 29, 30, 34, 35, 37 and 38 refuse the start** until the config is fixed. Item 27
+**Items 2, 8, 12, 13, 27, 29, 30, 34, 35, 37, 38 and 39 refuse the start** until the config is fixed. Item 27
 refuses only for a bare `exact` grant under `fail_on_error: true`, or a `declared` known agent
 with agent identity on. Item 30 refuses only for a bad `GATEWAY_ATTESTATION_MODE`. Item 37 refuses only above one declared replica. Item 38 refuses only for a credential over
-plain HTTP on a network bind without mTLS.
+plain HTTP on a network bind without mTLS. Item 39 refuses only while `server.request_timeout`
+is set (or `server.max_body_size` is `0`).
 
 **Item 7 fails the one backend it names**, with a warning, and the gateway starts without that
 backend.
@@ -62,10 +63,7 @@ Read these first if you are upgrading a running deployment.
 | 35 | A config or env file other users can read fails the load (Unix) | `chmod 600` the file; on Kubernetes keep the chart's `fsGroup` and `defaultMode` |
 | 37 | More than one replica is refused while the key server, accounts or the modern protocol is on; the Helm chart defaults to one replica and a `Recreate` rollout | Keep one replica, or turn all three off; without the chart, set `server.replicas` to your real process count |
 | 38 | A credential over plain HTTP on a network bind refuses the start | Enable `mtls`, or set `server.cleartext_http` (`tls_terminated_upstream`, `cluster_internal` or `host_local_publish`) to say who protects the traffic |
-
-Also in progress: `server.request_timeout` is being removed in
-[#946](https://github.com/MikkoParkkola/mcp-gateway/pull/946), which is still open. The setting
-never had an effect. Bound calls with each backend's `timeout` instead.
+| 39 | `server.request_timeout` fails the load; `server.max_body_size` now caps every route, and an oversize `/mcp` body gets HTTP 413 with JSON-RPC `-32600` | Delete `server.request_timeout` and bound calls with per-backend `timeout`; keep `max_body_size` positive, and lower it if you relied on the old 2 MiB webhook cap |
 
 ## Before you upgrade
 
@@ -73,8 +71,10 @@ never had an effect. Bound calls with each backend's `timeout` instead.
   environment. Items 2, 29 and 35 are the refusals most likely to catch a config that worked
   for months.
 - Name every API key and give each one an explicit `backends` list (items 12 and 32).
-- Delete `server.ws_port`, `backends.<name>.idle_timeout` and
-  `security.identity_grants.trust_caller_identity_headers` if present (items 34, 29 and 16).
+- Delete `server.ws_port`, `server.request_timeout`, `backends.<name>.idle_timeout` and
+  `security.identity_grants.trust_caller_identity_headers` if present (items 34, 39, 29 and 16).
+- Clients that matched an oversize-body error on JSON-RPC `-32700` must also handle HTTP 413
+  with `-32600` (item 39).
 - Set `server.metrics_token` before your next scrape (item 33).
 - If the gateway binds a non-loopback address with authentication on and no mTLS, decide which
   `server.cleartext_http` value is true for your deployment (item 38).
