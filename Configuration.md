@@ -13,7 +13,16 @@ Config values support `${VAR}` and `${VAR:-default}` expansion. Use `env_files:`
 > with a warning, so a typo cost one missing variable and usually surfaced later somewhere
 > unrelated. The offending text is deliberately withheld from the error, because env files carry
 > secrets. Before upgrading a production gateway, start it once against your real env files in a
-> throwaway environment -- see the 4.0 upgrade guide (`docs/UPGRADING-4.0.md`).
+> throwaway environment -- see [[Upgrading to 4.0]].
+
+> **Changed in 4.0.0 (unreleased).** Every key in the config file must be one the gateway reads.
+> A misspelt or unknown key -- including a whole section the gateway has no setting for -- fails the
+> load, and the error lists each offending key as a dotted path. Earlier releases ignored such keys
+> silently. Environment variables are not checked. See item 29 of the
+> [4.0 upgrade guide](https://github.com/MikkoParkkola/mcp-gateway/blob/docs/ranking-1-release-line/docs/UPGRADING-4.0.md).
+>
+> **Changed in 4.0.0 (unreleased).** On Unix, a config file or `env_files` entry that other users
+> can read fails the load; `chmod 600` it (item 35).
 
 ## Server
 
@@ -21,14 +30,20 @@ Config values support `${VAR}` and `${VAR:-default}` expansion. Use `env_files:`
 |-------|------|---------|-------------|
 | `host` | string | `127.0.0.1` | Bind address |
 | `port` | u16 | `39400` | Listen port |
-| `request_timeout` | duration | `30s` | Request timeout |
 | `shutdown_timeout` | duration | `30s` | Graceful shutdown timeout |
+| `public_url` | string | unset | Externally reachable base URL, for a gateway behind a TLS-terminating proxy |
+| `metrics_token` | string | unset | Bearer token for `/metrics`: a literal or `env:VAR`. **4.0.0 (unreleased).** Until set, `/metrics` answers 401 |
+| `idempotency_key` | `optional` or `required` | `optional` | Whether a modern `tools/call` must carry an idempotency key. **4.0.0 (unreleased)** |
+| ~~`request_timeout`~~ | duration | -- | **Removed in 4.0.0 (unreleased).** It never had an effect; set per-backend `timeout` instead ([#946](https://github.com/MikkoParkkola/mcp-gateway/pull/946)) |
+| ~~`ws_port`~~ | u16 | -- | **Removed in 4.0.0 (unreleased).** The WebSocket listener only echoed frames and never served MCP; the key now fails the load (item 34) |
+
+Changes to the `server` section take effect on restart, not on reload.
 
 ## Meta-MCP
 
 | Field | Type | Default | Description |
 |-------|------|---------|-------------|
-| `enabled` | bool | `true` | Enable Meta-MCP mode (4 discovery tools) |
+| `enabled` | bool | `true` | Enable Meta-MCP mode (expose discovery meta-tools instead of every backend tool) |
 | `cache_tools` | bool | `true` | Cache tool lists from backends |
 | `cache_ttl` | duration | `5m` | Tool cache TTL |
 
@@ -73,7 +88,7 @@ Config values support `${VAR}` and `${VAR:-default}` expansion. Use `env_files:`
 
 ## Backend
 
-Each backend entry requires either `command` (stdio) or `http_url` (HTTP/SSE).
+Each backend entry requires exactly one of `command` (stdio) or `http_url` (HTTP/SSE).
 
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
@@ -82,12 +97,17 @@ Each backend entry requires either `command` (stdio) or `http_url` (HTTP/SSE).
 | `description` | string | No | Human-readable description |
 | `enabled` | bool | No | Default: true |
 | `timeout` | duration | No | Per-backend request timeout |
-| `idle_timeout` | duration | No | Idle hibernation delay |
+| `stop_when_idle_for` | duration | No | Stop a `command` backend after this idle time |
 | `env` | map | No | Environment variables for stdio backends |
 | `headers` | map | No | HTTP headers for HTTP/SSE backends |
 | `cwd` | string | No | Working directory for stdio backends |
 
 *One of `command` or `http_url` is required per backend.
+
+> **Changed in 4.0.0 (unreleased).** A backend that sets both `command` and `http_url` fails the
+> load; earlier releases ran it as stdio and ignored `http_url`. `backends.<name>.idle_timeout`
+> (never implemented) and a per-backend `circuit_breaker` block (never read) also fail the load.
+> Use `stop_when_idle_for` and `failsafe.circuit_breaker` instead (item 29).
 
 ## Authentication
 
@@ -99,11 +119,16 @@ auth:
     - key: "env:CLIENT_KEY"
       name: "Client A"
       rate_limit: 100
-      backends: ["tavily"]
+      backends: ["tavily"]            # ["*"] for every backend
       allowed_tools: ["search_*"]
       denied_tools: ["exec_*"]
-  public_paths: ["/health", "/metrics"]
+  public_paths: ["/health"]
 ```
+
+> **Changed in 4.0.0 (unreleased).** API key names must be non-empty and unique (item 12). A key
+> with no `backends` reaches no backend; write `backends: ["*"]` for all of them (item 32).
+> `/metrics` no longer follows `public_paths` or the admin bearer: it answers only
+> `server.metrics_token` (item 33).
 
 > **Requires 3.5.0 or newer.** Earlier releases behave differently.
 
@@ -119,27 +144,20 @@ credential — a public `/mcp` on a reachable gateway stops the gateway from
 starting at all. See [[Security]].
 
 Config files are written `0600` on Unix by every path that writes one — `init`,
-the dashboard's edits, and `config export`. An existing file is reported at
-startup rather than re-permissioned, with the `chmod` to fix it. Windows has no
-equivalent; the file inherits the directory's permissions.
+the dashboard's edits, and `config export`. An existing file is never
+re-permissioned. In 3.x a loose file drew a startup warning; from 4.0.0
+(unreleased) a config or env file that other users can read fails the load with
+the `chmod` to fix it (item 35). Windows is not checked; the file inherits the
+directory's permissions.
 
 See [[Security]] for full auth documentation, including the two conditions that
 make the gateway refuse to start.
 
-## Sandbox
+## Session Sandbox
 
-```yaml
-sandbox:
-  default_profile: strict
-  profiles:
-    strict:
-      max_calls: 50
-      max_duration: 1800
-      denied_tools: [exec, shell]
-      max_payload_bytes: 65536
-```
-
-See [[Security]] for details on session sandboxing.
+Session sandbox limits are not set from `gateway.yaml`. There is no top-level
+`sandbox:` key, and from 4.0.0 (unreleased) such a block fails the load. See
+[[Security]] for how session sandboxing works.
 
 ## Webhooks
 
@@ -153,19 +171,6 @@ webhooks:
 
 See [[Webhooks]] for full webhook configuration.
 
-## Tunnel
-
-```yaml
-tunnel:
-  tailscale:
-    serve_port: 39401
-    funnel_enabled: false
-    auth_via_identity: true
-  pipenet:
-    server_url: "https://relay.pipenet.io"
-    subdomain: "my-gateway"
-```
-
 ## Environment Variables
 
 | Variable | Description |
@@ -175,8 +180,10 @@ tunnel:
 | `MCP_GATEWAY_HOST` | Override host |
 | `MCP_GATEWAY_LOG_LEVEL` | Log level (trace/debug/info/warn/error) |
 | `MCP_GATEWAY_LOG_FORMAT` | `text` or `json` |
+| `GATEWAY_ATTESTATION_MODE` | `off` (the 4.0.0 default, unreleased) or `observe`. From 4.0.0, `enforce` and unknown values fail startup (item 30) |
 
 Nested values use double underscores: `MCP_GATEWAY_SERVER__PORT=8080` sets `server.port`.
+Unlike file keys, a misspelt `MCP_GATEWAY_*` variable is ignored without a warning.
 
 ## Hot Reload
 
@@ -190,10 +197,11 @@ The gateway watches config files and capability directories for changes:
 
 ### Config Discovery
 
-When `--config` is omitted, the gateway auto-finds `gateway.yaml` or `config.yaml` in:
-1. Current working directory
-2. `~/.config/mcp-gateway/`
-3. `/etc/mcp-gateway/`
+When `--config` is omitted, the gateway uses the first file that exists:
+1. `./gateway.yaml`
+2. `./config.yaml`
+3. `~/.config/mcp-gateway/gateway.yaml`
+4. `/etc/mcp-gateway/gateway.yaml`
 
 ## Cost Governance
 
@@ -201,49 +209,45 @@ When `--config` is omitted, the gateway auto-finds `gateway.yaml` or `config.yam
 cost_governance:
   enabled: true
   budgets:
-    global:
-      daily_limit: 50.00
-      alert_threshold: 0.8    # 80% triggers alert
-      action: block            # log | notify | block
+    daily: 50.00              # USD across all tool calls; omit for unlimited
     per_key:
-      "Client A":
-        daily_limit: 10.00
-        action: notify
+      "Client A": 10.00
     per_tool:
-      "tavily_search":
-        daily_limit: 5.00
-        action: block
+      "tavily_search": 5.00
+  alerts:                     # default: 50% log, 80% notify, 100% block
+    - at_percent: 80
+      action: notify          # log | notify | block
+    - at_percent: 100
+      action: block
 ```
 
 See [[Cost Governance]] for full documentation.
 
 ## Surfaced Tools
 
-Pin high-value backend tools directly in `tools/list` for one-hop invocation:
+Pin high-value backend tools directly in `tools/list` for one-hop invocation. The list lives
+under `meta_mcp`, and each entry names the backend with `server`:
 
 ```yaml
-surfaced_tools:
-  - backend: tavily
-    tool: search
-  - backend: context7
-    tool: resolve-library-id
+meta_mcp:
+  surfaced_tools:
+    - server: tavily
+      tool: search
+    - server: context7
+      tool: resolve-library-id
 ```
 
 Surfaced tools respect routing profiles -- blocked backends never leak through surfacing. Collision detection prevents surfaced tool names from shadowing meta-tools.
 
 ## Tool Profiles
 
-```yaml
-tool_profiles:
-  enabled: true
-  persist_path: "~/.mcp-gateway/profiles.json"
-```
-
-Tracks per-tool usage analytics: invocation count, latency histograms, error categorization, and usage trends. Data is persisted to disk and exposed via the web dashboard.
+Per-tool usage analytics (invocation count, latency, error categories, trends) are built in with
+the `tool-profiles` feature and shown in the web dashboard. There is no `tool_profiles:` config
+key; from 4.0.0 (unreleased) such a block fails the load.
 
 ## Feature Flags
 
-All 9 features are compile-time gated with `#[cfg(feature)]`. Disable any with `--no-default-features`.
+Features are compile-time gated with `#[cfg(feature)]`. The eight marked Yes below, plus `a2a` (A2A agents as backends), are on by default; `spec-preview` is opt-in. Disable the defaults with `--no-default-features`.
 
 | Feature | Default | Description |
 |---------|---------|-------------|
@@ -254,10 +258,10 @@ All 9 features are compile-time gated with `#[cfg(feature)]`. Disable any with `
 | `discovery` | Yes | Auto-discover MCP servers from client configs and running processes |
 | `semantic-search` | Yes | TF-IDF ranked tool search |
 | `tool-profiles` | Yes | Usage analytics per tool |
-| `metrics` | Yes | Prometheus metrics endpoint at `/metrics` |
+| `metrics` | Yes | Prometheus metrics endpoint at `/metrics`, behind its own scrape token (`server.metrics_token`) |
 | `spec-preview` | No | SEP-1821 filtered `tools/list`, SEP-1862 `tools/resolve`, dynamic promotion |
 
 ```bash
-cargo build --release --features metrics       # Add metrics
-cargo build --release --no-default-features    # Minimal (no web UI, no firewall, etc.)
+cargo build --release --features spec-preview                    # Add the opt-in preview
+cargo build --release --no-default-features --features metrics   # Minimal, keeping metrics
 ```
