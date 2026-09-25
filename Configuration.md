@@ -8,6 +8,22 @@ Configuration is loaded from three sources. Later sources override earlier ones:
 
 Config values support `${VAR}` and `${VAR:-default}` expansion. Use `env_files:` to load `.env` files automatically.
 
+> **Changed in 4.0.0 (unreleased).** A secret reference that resolves to nothing fails the load
+> instead of becoming an empty credential:
+>
+> - `${VAR}` with no default, in an enabled backend's `headers` or `env` or in
+>   `capabilities.directories`, must be set and non-empty. `${VAR:-text}` now falls back to
+>   `text` when `VAR` is unset **or empty** (3.x used it only when unset). Write `${VAR:-}`
+>   where empty is intended. A `${` that is not a valid `${NAME}` reference is refused.
+> - `auth.bearer_token`, `auth.api_keys[].key`, `agent_auth.agents[].hs256_secret` and
+>   `key_server.admin_token` are refused when empty, whether literal or `env:NAME`.
+> - A disabled backend is not expanded, so a variable only it needs does not block startup.
+> - One load reports every unresolved reference, and names env files that are listed but
+>   missing. `server.metrics_token` is the exception: unset or empty still starts, with
+>   `/metrics` closed.
+>
+> See item 40 of the [4.0 upgrade guide](https://github.com/MikkoParkkola/mcp-gateway/blob/docs/ranking-1-release-line/docs/UPGRADING-4.0.md).
+
 > **Changed in 4.0.0 (unreleased).** A line that cannot be parsed in a file listed under
 > `env_files:` refuses the start and names the file and line number. Earlier releases skipped it
 > with a warning, so a typo cost one missing variable and usually surfaced later somewhere
