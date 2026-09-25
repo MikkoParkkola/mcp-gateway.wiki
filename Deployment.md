@@ -41,7 +41,8 @@ it for the session and sends it on every data call.
 
 ```bash
 docker run -d --name mcp-gateway \
-  -p 39400:39400 \
+  -p 127.0.0.1:39400:39400 \
+  -e MCP_GATEWAY_SERVER__CLEARTEXT_HTTP=host_local_publish \
   -v ./gateway.yaml:/config.yaml:ro \
   -v ./capabilities:/capabilities:ro \
   -e TAVILY_API_KEY=tvly-xxx \
@@ -51,6 +52,12 @@ docker run -d --name mcp-gateway \
 
 The image's default command binds `127.0.0.1`, which a published port cannot reach,
 so pass `--host 0.0.0.0` as above.
+
+> **Changed in 4.0.0 (unreleased).** With authentication on, a `0.0.0.0` bind over plain HTTP
+> refuses to start unless `server.cleartext_http` says who protects the traffic (item 38 of the
+> [4.0 upgrade guide](https://github.com/MikkoParkkola/mcp-gateway/blob/docs/ranking-1-release-line/docs/UPGRADING-4.0.md)). `host_local_publish` is honest only while every publish
+> is on `127.0.0.1:`, as above. To publish on the network, put TLS in front and use
+> `tls_terminated_upstream`, or enable `mtls`. See [[Security]].
 
 > **Changed in 4.0.0 (unreleased).** The container runs as UID 1001 and refuses a
 > config or env file that other users can read. `chmod 600` the mounted
@@ -65,13 +72,14 @@ services:
     image: ghcr.io/mikkoparkkola/mcp-gateway:latest
     restart: unless-stopped
     command: ["--config", "/config.yaml", "--host", "0.0.0.0", "--port", "39400"]
-    ports: ["39400:39400"]
+    ports: ["127.0.0.1:39400:39400"]
     volumes:
       - ./gateway.yaml:/config.yaml:ro
       - ./capabilities:/capabilities:ro
     environment:
       MCP_GATEWAY_LOG_LEVEL: info
       MCP_GATEWAY_LOG_FORMAT: json
+      MCP_GATEWAY_SERVER__CLEARTEXT_HTTP: host_local_publish   # 4.0.0; loopback publish only
     healthcheck:
       test: ["CMD", "wget", "--spider", "-q", "http://127.0.0.1:39400/livez"]
       interval: 30s
@@ -138,6 +146,8 @@ sudo systemctl enable --now mcp-gateway
 ## Reverse Proxy
 
 Bind the gateway to `127.0.0.1` (default) and proxy from the public-facing server. SSE streaming requires disabled response buffering.
+
+If the gateway binds a non-loopback address, or `server.public_url` names a non-loopback host, and the proxy terminates TLS, set `server.cleartext_http: tls_terminated_upstream` (4.0.0, unreleased; item 38). Keep the plain-HTTP port reachable only from the proxy.
 
 ### Nginx
 
@@ -310,6 +320,11 @@ Instances share no state. Stdio backends run per instance; HTTP/SSE backends can
 >   together if you run another UID.
 > - Probes use `/livez` and `/readyz`.
 > - Task records live in an `emptyDir` and do not survive a pod replacement.
+> - With authentication on, the chart renders `server.cleartext_http` from
+>   `server.cleartextHttp` (default `cluster_internal`) and an ingress-only NetworkPolicy.
+>   The render fails if `cluster_internal` meets a `service.type` other than `ClusterIP`, or a
+>   `config.server.public_url` other than the release's own Service name. Behind an ingress
+>   that terminates TLS, set `server.cleartextHttp=tls_terminated_upstream` (item 38).
 > - `replicaCount` defaults to `1` (it was `2`), and the chart writes `server.replicas` from it.
 >   The render fails above 1 while the key server, accounts or the modern protocol is on, and
 >   when a `config.server.replicas` you set disagrees. A `helm upgrade` that carried
