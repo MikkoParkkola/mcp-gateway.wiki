@@ -23,6 +23,7 @@ MCP Gateway sits between your AI client and your tools. Instead of loading hundr
 | [[Web Dashboard]] | Built-in UI at `/ui`, `/dashboard`, and `/ui#costs` |
 | [[Deployment]] | Docker, systemd, TLS, reverse proxy, monitoring |
 | [[Troubleshooting]] | Common issues and debugging tips |
+| [[Upgrading to 4.0]] | Breaking changes in 4.0.0 (unreleased) and what to do about each |
 
 ## Key Numbers
 

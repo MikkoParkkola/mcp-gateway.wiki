@@ -1,6 +1,7 @@
 **MCP Gateway**
 
 - [[Home]]
+- [[Upgrading to 4.0]]
 
 **User Guide**
 - [[Getting Started]]
