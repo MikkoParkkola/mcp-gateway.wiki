@@ -283,7 +283,21 @@ mcp-gateway stats --url http://127.0.0.1:39400
 
 ## Scaling
 
-For horizontal scaling, each instance is independent with no shared state. Stdio backends run per-instance; HTTP/SSE backends can be shared. Task records are per instance too, so a task created on one replica is unknown to another: run one replica if your clients use the task API.
+Instances share no state. Stdio backends run per instance; HTTP/SSE backends can be shared. Key-server tokens, managed accounts and task records each live in one process's memory, so behind a load balancer without session affinity a token minted on one replica is a 401 on another, and a task created on one replica is not found on another.
+
+> **Changed in 4.0.0 (unreleased).** New `server.replicas` (default `1`) declares how many
+> gateway processes you run. Above 1, startup is refused while any per-process state is on:
+> `key_server.enabled`, enabled `accounts`, or `server.modern_protocol` (on by default, because
+> it serves the tasks extension). To run more than one replica, turn all three off.
+>
+> - The setting is a declaration, not a detection. Without the Helm chart, set it to the real
+>   process count; a multi-replica deployment left at `1` is never refused.
+> - `kubectl scale` and a HorizontalPodAutoscaler bypass the check, because they change the pod
+>   count without the declaration. The repository's
+>   [`docs/DEPLOYMENT.md`](https://github.com/MikkoParkkola/mcp-gateway/blob/docs/ranking-1-release-line/docs/DEPLOYMENT.md#replica-count-and-per-process-state) has an example
+>   admission policy that blocks this.
+>
+> See item 37 of the [4.0 upgrade guide](https://github.com/MikkoParkkola/mcp-gateway/blob/docs/ranking-1-release-line/docs/UPGRADING-4.0.md).
 
 ## Kubernetes (Helm)
 
@@ -295,8 +309,14 @@ For horizontal scaling, each instance is independent with no shared state. Stdio
 >   `0440`) make the projected config pass the file-permission check. Override both
 >   together if you run another UID.
 > - Probes use `/livez` and `/readyz`.
-> - Task records live in an `emptyDir` and do not survive a pod replacement. The chart
->   runs two replicas by default; set `replicaCount: 1` if clients use the task API.
+> - Task records live in an `emptyDir` and do not survive a pod replacement.
+> - `replicaCount` defaults to `1` (it was `2`), and the chart writes `server.replicas` from it.
+>   The render fails above 1 while the key server, accounts or the modern protocol is on, and
+>   when a `config.server.replicas` you set disagrees. A `helm upgrade` that carried
+>   `replicaCount: 2` fails until you choose (item 37 and the Scaling section).
+> - While any of those three is on (a default install included), the Deployment uses
+>   `strategy: Recreate`, so an upgrade has a brief outage. With all three off it keeps
+>   `RollingUpdate`.
 > - `/metrics` is scraped only once `metrics.existingSecret` is set (see above).
 
 ## Backup and Recovery
