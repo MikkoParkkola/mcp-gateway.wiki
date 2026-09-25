@@ -37,7 +37,8 @@ Config values support `${VAR}` and `${VAR:-default}` expansion. Use `env_files:`
 | `replicas` | u32 | `1` | How many gateway processes you run. Above 1, startup is refused while the key server, accounts or `modern_protocol` is on. **4.0.0 (unreleased)** (item 37; see [[Deployment]]) |
 | `cleartext_http` | `refuse`, `tls_terminated_upstream`, `cluster_internal`, `host_local_publish` | `refuse` | Who protects credentials sent over plain HTTP on a network bind. **4.0.0 (unreleased)** (item 38; see [[Security]]) |
 | `cluster_domain` | string | unset (`cluster.local`) | Cluster domain that `cleartext_http: cluster_internal` accepts in `public_url`. **4.0.0 (unreleased)** |
-| ~~`request_timeout`~~ | duration | -- | **Removed in 4.0.0 (unreleased).** It never had an effect; set per-backend `timeout` instead ([#946](https://github.com/MikkoParkkola/mcp-gateway/pull/946)) |
+| `max_body_size` | bytes | `10485760` (10 MiB) | Largest request body on every route, webhooks included. **Enforced from 4.0.0 (unreleased)**; an oversize body on `/mcp` gets HTTP 413 with JSON-RPC `-32600`, and `0` fails the load (item 39) |
+| ~~`request_timeout`~~ | duration | -- | **Removed in 4.0.0 (unreleased).** It never had an effect, and setting it now fails the load. Bound calls with the per-backend `timeout` (item 39) |
 | ~~`ws_port`~~ | u16 | -- | **Removed in 4.0.0 (unreleased).** The WebSocket listener only echoed frames and never served MCP; the key now fails the load (item 34) |
 
 Changes to the `server` section take effect on restart, not on reload.
