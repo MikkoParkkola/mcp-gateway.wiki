@@ -239,8 +239,17 @@ Secrets are resolved from OS keychain (macOS Keychain, Linux secret-service) or 
 token: "{env.API_KEY}"
 
 # macOS Keychain / Linux secret-tool
-token: "keychain:my-secret-name"
+token: "{keychain.my-secret-name}"
 ```
+
+> **Changed in 4.0.0 (unreleased).** An empty or missing secret is refused rather than sent as an
+> empty credential. At load, `auth.bearer_token`, `auth.api_keys[].key`,
+> `agent_auth.agents[].hs256_secret` and `key_server.admin_token` fail when empty, and a
+> `${VAR}` without a default must be set and non-empty. `{env.X}` templates in capabilities,
+> webhooks and credential injection resolve at call time, so the call or delivery fails instead,
+> and so does a capability `auth.key` whose variable is empty. Write `${VAR:-}` or `{env.X:-}`
+> where empty is intended. No error prints a secret value. See item 40 of the
+> [4.0 upgrade guide](https://github.com/MikkoParkkola/mcp-gateway/blob/docs/ranking-1-release-line/docs/UPGRADING-4.0.md) and [[Configuration]].
 
 ## Per-User OAuth Isolation
 
