@@ -1,6 +1,6 @@
 # Knowledge Capabilities
 
-The `knowledge/` capability category provides reference data, academic resources, and factual information. All capabilities in this category are read-only and most require no API key.
+The `knowledge/` capability category provides reference data, academic resources, and factual information. All but one are read-only (`wayback_save` writes a capture), and most require no API key.
 
 ## Available Capabilities
 
@@ -21,6 +21,13 @@ The `knowledge/` capability category provides reference data, academic resources
 | `github_get_release` | GitHub release details | No |
 | `github_search_repos` | Search GitHub repositories | No |
 | `gemini_embedding` | Text embeddings via Gemini API | Yes (API key) |
+| `wolfram_llm_query` | Factual and computational answers from the Wolfram\|Alpha LLM API | Yes (App ID) |
+| `internet_archive_search` | Search the Internet Archive catalogue | No |
+| `internet_archive_metadata` | Full metadata of an Internet Archive item | No |
+| `internet_archive_changes` | Items newly added to a collection or query | No |
+| `wayback_availability` | Closest Wayback Machine snapshot of a URL | No |
+| `wayback_cdx` | Full capture history of a URL from the Wayback CDX index | No |
+| `wayback_save` | Capture a URL into the Wayback Machine (not read-only) | Yes (Internet Archive S3 keys) |
 
 ## Zero-Config Capabilities
 
@@ -33,27 +40,30 @@ Most knowledge capabilities work immediately with no API key. They use public AP
 - **Hacker News Firebase API** -- HN stories and users
 - **Semantic Scholar API** -- academic paper search (free tier, rate-limited)
 - **GitHub REST API** -- public repository and release data (unauthenticated rate limit)
+- **Internet Archive** -- catalogue search, item metadata and Wayback Machine lookups
 
 ## Usage Examples
+
+The examples use `server="gateway"`, the default name of the capability backend (`capabilities.name` in the config). Use your own name if you changed it.
 
 ### Weather
 
 ```
 gateway_search_tools(query="weather forecast")
-gateway_invoke(server="fulcrum", tool="weather", arguments={"location": "Helsinki"})
+gateway_invoke(server="gateway", tool="weather", arguments={"location": "Helsinki"})
 ```
 
 ### Academic Search
 
 ```
 gateway_search_tools(query="academic paper search")
-gateway_invoke(server="fulcrum", tool="semantic_scholar", arguments={"query": "transformer attention mechanism"})
+gateway_invoke(server="gateway", tool="semantic_scholar", arguments={"query": "transformer attention mechanism"})
 ```
 
 ### Country Information
 
 ```
-gateway_invoke(server="fulcrum", tool="country_info", arguments={"country": "Finland"})
+gateway_invoke(server="gateway", tool="country_info", arguments={"name": "Finland"})
 ```
 
 ## Adding Knowledge Capabilities
