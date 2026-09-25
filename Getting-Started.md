@@ -17,10 +17,16 @@ cargo install mcp-gateway
 
 **Docker:**
 ```bash
-docker run -v /path/to/servers.yaml:/config.yaml \
+chmod 600 servers.yaml   # 4.0 refuses a config file other users can read
+docker run -p 127.0.0.1:39400:39400 \
+  -v "$PWD/servers.yaml:/config.yaml:ro" \
   ghcr.io/mikkoparkkola/mcp-gateway:latest \
-  --config /config.yaml
+  --config /config.yaml --host 0.0.0.0
 ```
+
+A container must bind `0.0.0.0`, and a gateway on `0.0.0.0` refuses to start unless
+its tool surface is closed to callers without a credential. See [[Deployment]] for
+the Docker config this needs.
 
 **Binary (from GitHub Releases):**
 ```bash
@@ -60,11 +66,17 @@ backends:
     description: "Documentation lookup"
 ```
 
-Or generate one automatically:
+Or generate one automatically (this also turns on authentication and generates
+an admin credential):
 
 ```bash
 mcp-gateway init --output gateway.yaml
 ```
+
+> **Changed in 4.0.0 (unreleased).** A key the gateway does not read, such as a
+> misspelling, now fails the load instead of being ignored. On Unix a config file
+> other users can read also fails the load; `chmod 600` it. `init` already writes
+> `0600`. See [[Upgrading to 4.0]].
 
 ## Start the Gateway
 
@@ -94,7 +106,11 @@ Point your MCP client to the gateway endpoint:
 }
 ```
 
-The AI now sees a compact Meta-MCP surface (14 tools minimum, 16 in the benchmark scenario). The core discovery tools you will use most:
+The AI now sees a small, fixed set of meta-tools instead of every backend tool. The
+exact number depends on your config; from 4.0.0 (unreleased) a caller also sees only
+the tools its credential could invoke, so admin-only tools such as
+`gateway_get_stats` are hidden from other keys. The core discovery tools you will
+use most:
 
 | Meta-Tool | Purpose |
 |-----------|---------|
@@ -108,8 +124,12 @@ The AI now sees a compact Meta-MCP surface (14 tools minimum, 16 in the benchmar
 Check the health endpoint:
 
 ```bash
-curl http://localhost:39400/health | jq .
+curl http://127.0.0.1:39400/health | jq .
 ```
+
+Without an admin credential, 4.0.0 (unreleased) returns only `status` and
+`version`; send the admin bearer to see per-backend state. For probes, use
+`/livez` and `/readyz` (new in 4.0.0).
 
 > **Requires 3.5.0 or newer.** Earlier releases behave differently.
 
