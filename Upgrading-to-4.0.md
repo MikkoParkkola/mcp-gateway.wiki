@@ -14,11 +14,12 @@ most likely to affect you, then records the new version so the notice does not r
 
 ## Changes that stop the gateway from starting
 
-**Items 2, 8, 12, 13, 27, 29, 30, 34, 35, 37, 38 and 39 refuse the start** until the config is fixed. Item 27
+**Items 2, 8, 12, 13, 27, 29, 30, 34, 35, 37, 38, 39 and 40 refuse the start** until the config is fixed. Item 27
 refuses only for a bare `exact` grant under `fail_on_error: true`, or a `declared` known agent
 with agent identity on. Item 30 refuses only for a bad `GATEWAY_ATTESTATION_MODE`. Item 37 refuses only above one declared replica. Item 38 refuses only for a credential over
 plain HTTP on a network bind without mTLS. Item 39 refuses only while `server.request_timeout`
-is set (or `server.max_body_size` is `0`).
+is set (or `server.max_body_size` is `0`). Item 40 refuses when a secret reference in the config
+resolves to nothing; `{env.X}` templates fail the call instead.
 
 **Item 7 fails the one backend it names**, with a warning, and the gateway starts without that
 backend.
@@ -64,6 +65,7 @@ Read these first if you are upgrading a running deployment.
 | 37 | More than one replica is refused while the key server, accounts or the modern protocol is on; the Helm chart defaults to one replica and a `Recreate` rollout | Keep one replica, or turn all three off; without the chart, set `server.replicas` to your real process count |
 | 38 | A credential over plain HTTP on a network bind refuses the start | Enable `mtls`, or set `server.cleartext_http` (`tls_terminated_upstream`, `cluster_internal` or `host_local_publish`) to say who protects the traffic |
 | 39 | `server.request_timeout` fails the load; `server.max_body_size` now caps every route, and an oversize `/mcp` body gets HTTP 413 with JSON-RPC `-32600` | Delete `server.request_timeout` and bound calls with per-backend `timeout`; keep `max_body_size` positive, and lower it if you relied on the old 2 MiB webhook cap |
+| 40 | A secret reference that resolves to nothing fails the load; an empty secret is refused; `${VAR:-text}` also applies when `VAR` is empty | Set the variable the error names, or write `${VAR:-}` (or `{env.X:-}`) where empty is intended |
 
 ## Before you upgrade
 
@@ -73,6 +75,8 @@ Read these first if you are upgrading a running deployment.
 - Name every API key and give each one an explicit `backends` list (items 12 and 32).
 - Delete `server.ws_port`, `server.request_timeout`, `backends.<name>.idle_timeout` and
   `security.identity_grants.trust_caller_identity_headers` if present (items 34, 39, 29 and 16).
+- Check that every `${VAR}` and `env:` secret your enabled backends and auth settings use is set
+  and non-empty in the new environment (item 40).
 - Clients that matched an oversize-body error on JSON-RPC `-32700` must also handle HTTP 413
   with `-32600` (item 39).
 - Set `server.metrics_token` before your next scrape (item 33).
