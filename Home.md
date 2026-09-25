@@ -6,7 +6,7 @@
 
 **Give your AI access to every tool it needs -- without burning your context window or building MCP servers.**
 
-MCP Gateway sits between your AI client and your tools. Instead of loading hundreds of tool definitions into every request, the AI sees a compact Meta-MCP surface (14 tools minimum, 16 in the benchmark scenario) and discovers the right one on demand.
+MCP Gateway sits between your AI client and your tools. Instead of loading hundreds of tool definitions into every request, the AI sees a compact Meta-MCP surface (9 tools minimum, 11 in the README benchmark scenario, counted for an administrator) and discovers the right one on demand.
 
 ## Quick Links
 
@@ -30,16 +30,15 @@ MCP Gateway sits between your AI client and your tools. Instead of loading hundr
 | Metric | Value |
 |--------|-------|
 | Built-in capabilities | 100+ across 16 categories |
-| Context token savings | ~89% (compact meta-tool surface vs hundreds of definitions) |
-| Gateway overhead | <2ms per request |
+| Tool schemas in context | ~1,100 tokens for 11 meta-tools vs ~15,000 for 100 tool definitions (modeled, before discovery; not the cost of a completed task) |
 | Startup time | ~8ms |
 | Binary size | ~12-13 MB |
-| Feature flags | 7 (all compile-time gated) |
+| Feature flags | 9 on by default, plus opt-in `spec-preview` and `runtime-substrate` (all compile-time gated) |
 | MCP protocol version | negotiates up to 2025-11-25; 2026-07-28 on stateless `POST /mcp` |
 
 ## What's New (since March 2026)
 
-- **v4.0.0 (not yet released): four behaviour changes on upgrade.** OAuth credentials are stored per issuer, so each OAuth backend re-authorizes once; a line that cannot be parsed in a file listed under `env_files:` refuses the start instead of being skipped; protocol `2024-10-07` is no longer advertised (nothing is rejected -- it was never a revision the MCP specification defined); and rate-limited backend responses no longer count toward the error budgets or the circuit breaker. The 4.0 upgrade guide (`docs/UPGRADING-4.0.md`, published with the release) covers each one and what, if anything, you need to do. Its table lists a fifth row, the single-license change; that one is legal rather than behavioural and is described under [License](#license) below.
+- **v4.0.0 (unreleased): breaking changes on upgrade.** The upgrade guide lists more than thirty items. Several refuse a config that 3.x accepted: a config key the gateway does not read, `server.ws_port` (the inbound WebSocket listener is gone), an API key without a unique name, and a config or env file other users can read. `/metrics` needs its own scrape token, and an API key with no `backends` now reaches no backend. [[Upgrading to 4.0]] lists every item with its fix. The single-license change is described under [License](#license) below.
 
 - **v3.0.0: Per-user OAuth isolation is now the fail-closed default** for gateways with `auth.enabled: true`. A backend requiring per-user OAuth identity refuses a call lacking one instead of serving a shared, gateway-held token. See [[Security]] and the [upgrade guide](https://github.com/MikkoParkkola/mcp-gateway/blob/main/docs/UPGRADING-3.0.md) if you're running a shared or multi-user gateway.
 - **100+ capabilities** across 16 categories (was 42). New categories: knowledge, media, infrastructure, security, search, developer, google, linear, productivity, automation, verification.
