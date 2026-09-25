@@ -1,15 +1,15 @@
 # Cost Governance
 
-Control spending across your gateway with per-tool, per-key, and global daily budgets. Added in v2.6.0 (RFC-0075).
+Control spending across your gateway with per-tool, per-key, and global daily budgets. Added in v2.6.0. Off by default.
 
 ## Overview
 
-The cost governance system tracks every tool invocation against configurable budgets. When spend approaches or exceeds a threshold, the gateway can log a warning, send a notification, or block the request entirely.
+The budget enforcer checks every backend call before it is dispatched. Each call is priced from the cost registry. When projected daily spend crosses an alert threshold, the gateway logs a warning, attaches a warning to the result, or refuses the call.
 
 ```
-Tool Invocation ──> Cost Enforcer ──> Budget Check ──> Allow / Log / Notify / Block
-                         |
-                    Spend Ledger (in-memory, per-session and per-day)
+Tool call ──> Cost registry (price) ──> Budget check ──> Allow / Log / Notify / Block
+                                            |
+                                 Daily spend counters (in memory, UTC days)
 ```
 
 ## Configuration
@@ -17,68 +17,60 @@ Tool Invocation ──> Cost Enforcer ──> Budget Check ──> Allow / Log /
 ```yaml
 cost_governance:
   enabled: true
+  currency: USD
   budgets:
-    global:
-      daily_limit: 50.00         # USD
-      alert_threshold: 0.8       # Alert at 80% of limit
-      action: block              # log | notify | block
+    daily: 50.00               # global daily limit; omit for unlimited
     per_key:
-      "Client A":
-        daily_limit: 10.00
-        alert_threshold: 0.9
-        action: notify
-      "Client B":
-        daily_limit: 25.00
-        action: block
+      "Client A": 10.00        # keyed by the API key's name
+      "Client B": 25.00
     per_tool:
-      "tavily_search":
-        daily_limit: 5.00
-        action: block
-      "stripe_*":
-        daily_limit: 20.00
-        action: notify
+      "tavily_search": 5.00    # exact tool name, no globs
+  alerts:                      # these three rules are the default
+    - at_percent: 50
+      action: log
+    - at_percent: 80
+      action: notify
+    - at_percent: 100
+      action: block
+  tool_costs:                  # overrides the capability's cost_per_call
+    "tavily_search": 0.005
+  default_cost: 0.0            # price of a tool with no declared cost
 ```
+
+> **Changed in 4.0.0 (unreleased).** A key the gateway does not read now fails the config load.
+> Earlier versions of this page showed `budgets.global.daily_limit`, per-budget
+> `alert_threshold`/`action` and glob patterns in `per_tool`. The gateway never read those
+> keys: 3.x ignored them silently, so no budget applied, and 4.0.0 refuses the file. Use the
+> shape above. If the binary was built without the `cost-governance` feature, a
+> `cost_governance` block is refused as belonging to a missing feature. See [[Upgrading to 4.0]].
 
 ### Budget Hierarchy
 
-Budgets are checked in order. A block at any level stops the invocation:
+Budgets are checked in this order. A block at any level stops the call:
 
-1. **Per-tool budget** -- limits spend on a specific tool (glob patterns supported)
-2. **Per-key budget** -- limits spend for a specific API key / client
-3. **Global budget** -- limits total daily spend across all clients and tools
+1. **Per-tool budget** (`budgets.per_tool`): spend on one tool, matched by exact name
+2. **Global budget** (`budgets.daily`): total daily spend across all clients and tools
+3. **Per-key budget** (`budgets.per_key`): spend for one API key, matched by the key's `name`
 
-### Actions
+A tool whose price is 0 skips every check.
+
+### Alert Rules
+
+`alerts` applies to every budget. Each rule fires when projected spend reaches `at_percent` of that budget's limit; when several rules match, the one with the highest `at_percent` wins.
 
 | Action | Behavior |
 |--------|----------|
-| `log` | Log a warning at `warn` level. Request proceeds. |
-| `notify` | Log warning + send MCP notification to connected clients. Request proceeds. |
-| `block` | Reject the request with a clear error message including current spend and limit. |
+| `log` | Log a warning at `warn` level. The call proceeds. |
+| `notify` | The call proceeds, and its result carries a `_cost_warnings` field naming the spend and the limit. |
+| `block` | Refuse the call with JSON-RPC error `-32003` stating the spend and the limit. |
 
-### Alert Thresholds
+## Pricing
 
-`alert_threshold` is a fraction (0.0 to 1.0) of the `daily_limit`. When spend crosses this threshold, the configured action fires even before the limit is hit. This gives operators early warning.
+A tool's price comes from, in order:
 
-## Dashboard
-
-The cost tracking dashboard is available at `/ui#costs` in the web UI. It shows:
-
-- **Aggregate spend**: Total spend today, yesterday, trailing 7-day average
-- **Per-key breakdown**: Spend per API key with progress bars against limits
-- **Per-session breakdown**: Spend per active session
-- **Stat cards**: Top spending tools, highest-cost clients
-
-The dashboard data is also available programmatically:
-
-```bash
-curl -H "Authorization: Bearer $TOKEN" http://localhost:39400/ui/api/costs | jq .
-```
-
-The `/ui/api/costs` endpoint is admin-only and requires the `cost-governance` feature flag.
-
-## Cost Tracking in Capabilities
-
-Each capability YAML declares its cost per call:
+1. `cost_governance.tool_costs` in the gateway config
+2. `cost_per_call` in the capability YAML
+3. `cost_governance.default_cost`
 
 ```yaml
 providers:
@@ -87,21 +79,32 @@ providers:
     cost_per_call: 0.005    # $0.005 per invocation
 ```
 
-For capabilities with `cost_per_call: 0` (free APIs), no budget is consumed. The gateway uses this declared cost to track spend.
+## Dashboard
+
+The Costs page is at `/ui#costs` in the web UI. It shows:
+
+- **Cards**: sessions, API keys, total calls, total tokens, estimated cost (USD)
+- **By API key**: 24 h tokens, 24 h cost, 7 d cost, 30 d cost, and budget
+- **By session**: key, calls, tokens and estimated cost per session
+
+The page reads `GET /ui/api/costs`, which is admin-only and exists only when the binary is built with the `cost-governance` feature:
+
+```bash
+curl -H "Authorization: Bearer $TOKEN" http://localhost:39400/ui/api/costs | jq .
+```
 
 ## Budget Resets
 
-- **Daily budgets** reset at midnight UTC
-- **Per-session budgets** reset when the session ends
-- Spend data is kept in memory (not persisted across restarts)
+- Daily budgets reset at midnight UTC.
+- Spend counters live in memory. The gateway writes a snapshot to `costs.json` in its data directory every 5 minutes and at shutdown, but the counters start from zero after a restart.
 
 ## Performance
 
-The cost enforcer adds less than 100 nanoseconds per request (measured via Criterion benchmarks). Budget checks use atomic operations with no locks.
+The check is one map lookup and at most three atomic comparisons per call, with no allocation for a free tool. The v2.6.0 Criterion benchmarks measured the enforcer below 100 nanoseconds.
 
 ## Feature Flag
 
-Cost governance is compile-time gated behind the `cost-governance` feature flag (enabled by default). To disable:
+Cost governance is compile-time gated behind the `cost-governance` feature flag (enabled by default). To build without it:
 
 ```bash
 cargo build --release --no-default-features --features webui
