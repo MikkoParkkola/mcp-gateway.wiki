@@ -36,8 +36,11 @@ When a backend fails 5 times consecutively, the circuit breaker opens and reject
 Check circuit state:
 
 ```bash
-curl http://localhost:39400/health | jq '.backends'
+curl -H "Authorization: Bearer $ADMIN_TOKEN" http://127.0.0.1:39400/health | jq '.backends'
 ```
+
+From 4.0.0 (unreleased), `/health` shows backend state only to an admin caller; others
+get `status` and `version`.
 
 Adjust thresholds if needed:
 
@@ -134,7 +137,38 @@ cluster.
 > <path> line <n>: the line is not a KEY=value assignment.` means exactly that -- fix the line the
 > error names. The line's text is withheld on purpose, because env files carry secrets. In 3.x the
 > same line was skipped with a warning and the gateway started anyway, so a file that "worked" for
-> months can hold a bad line that never mattered until now. See the 4.0 upgrade guide (`docs/UPGRADING-4.0.md`).
+> months can hold a bad line that never mattered until now. See [[Upgrading to 4.0]].
+
+## Gateway Refuses to Load Its Config (4.0)
+
+> **New in 4.0.0 (unreleased).** Several checks that used to warn, or say nothing, now
+> refuse the load. The error names the key or file. The common ones:
+
+| Error mentions | Cause | Fix |
+|---|---|---|
+| `Unrecognised config key(s)` | A key the gateway does not read, often a misspelling | Fix the spelling or delete the key; the error lists every one as a dotted path |
+| `server.ws_port is retired` | The WebSocket listener was removed | Delete `server.ws_port`; clients use HTTP (`POST /mcp`) or stdio |
+| `backends.<name>.idle_timeout is retired` | The key never had an effect | Delete it, or use `stop_when_idle_for` on a `command` backend |
+| A mode and `chmod 600 <path>` | The config or an env file is readable by other users (Unix) | `chmod 600` the file; on Helm keep the chart's `fsGroup` and `defaultMode` |
+| `GATEWAY_ATTESTATION_MODE` | `enforce` or an unknown value | Set `observe` or `off`, or unset it |
+| An API key name | An empty or duplicate `auth.api_keys[].name` | Give every key its own name |
+
+Each is explained in the [4.0 upgrade guide](https://github.com/MikkoParkkola/mcp-gateway/blob/docs/ranking-1-release-line/docs/UPGRADING-4.0.md) (items 12, 29, 30, 34
+and 35).
+
+## `/metrics` Returns 401
+
+From 4.0.0 (unreleased), `/metrics` answers only `Authorization: Bearer
+<server.metrics_token>`. The admin bearer and `auth.public_paths` do not open it.
+Set `server.metrics_token` (a literal or `env:VAR`) and restart; a missing `env:`
+variable leaves the gateway running with `/metrics` at 401 and a warning in the log.
+See [[Deployment]].
+
+## A Key Sees No Backends or Fewer Tools (4.0)
+
+From 4.0.0 (unreleased), an API key with no `backends` reaches no backend; add
+`backends: ["*"]` for all of them. Discovery also shows each caller only the tools
+it could invoke, so a scoped key sees fewer tools and smaller counts than the admin.
 
 ## Dashboard Returns 403
 
@@ -176,9 +210,10 @@ credential instead, as an `Authorization: Bearer <token>` header.
 
 1. Check that the gateway has read permissions on the config/capability files
 2. Look for reload messages in the logs at `info` level
-3. Note that `server.host` and `server.port` changes require a manual restart (a warning is logged)
-4. Env files listed in `env_files:` are also watched -- verify they exist
-5. A config reached through a symlink reloads when its target is edited, and
+3. Note that changes under `server` (such as `host` and `port`) require a restart; a reload reports `restart_required`
+4. From 4.0.0 (unreleased), a reload with an unknown key is refused and the running config stays in place; check the log for the error
+5. Env files listed in `env_files:` are also watched -- verify they exist
+6. A config reached through a symlink reloads when its target is edited, and
    when the link is repointed within a watched directory. Repointing it to a
    directory outside that set is a known gap ([#453](https://github.com/MikkoParkkola/mcp-gateway/issues/453))
    -- restart to pick it up
@@ -215,21 +250,25 @@ To adjust budgets, edit the `cost_governance` section in your config file. Chang
 
 ### Spend not resetting
 
-Daily budgets reset at midnight UTC. Check the gateway's timezone with debug logs. Per-session budgets reset when the session ends.
+Daily budgets reset at midnight UTC, whatever the host's timezone. Budgets are global, per key and per tool; there is no per-session budget.
 
 ## Firewall False Positives
 
 If the firewall is blocking legitimate tool arguments:
 
-1. Check the firewall audit log (if configured): `cat /var/log/mcp-gateway/firewall.ndjson | jq .`
-2. Add a per-tool rule to exempt the tool from specific checks:
+1. Check the firewall audit log (if configured with `security.firewall.audit_log`): `cat /var/log/mcp-gateway/firewall.ndjson | jq .`
+2. Add a per-tool rule. Rules live under `security.firewall`; `match` is a glob on the
+   tool name, and `action: allow` records findings in the audit log without blocking:
    ```yaml
-   firewall:
-     rules:
-       - tool: "my_tool"
-         scan: []    # disable all scanning for this tool
+   security:
+     firewall:
+       rules:
+         - match: "my_tool"
+           action: allow      # allow | warn | block
+           reason: "known false positive"
    ```
-3. Or disable specific detectors globally while keeping credential redaction.
+   An empty or omitted `scan` list means every scan applies; it does not turn scanning off.
+3. Or turn off a detector globally, such as `security.firewall.prompt_injection_detection: false`, while keeping `credential_redaction`.
 
 ## Surfaced Tools Not Appearing
 
@@ -240,11 +279,14 @@ If the firewall is blocking legitimate tool arguments:
 
 ## Performance Issues
 
-- Gateway overhead should be <2ms. If higher, check for rate limiter contention (lower `burst_size`)
+- If the gateway itself looks slow, check for rate limiting (`failsafe.rate_limit`, default 100 requests per second per backend, burst 50)
+- From 4.0.0 (unreleased), a stateless request with no `MCP-Protocol-Version` header and no `initialize` is not cached, so it always reaches the backend. Send the header or reuse an initialized session (item 6)
 - Slow responses are usually the backend, not the gateway. Check per-backend latency in metrics or debug logs
-- Firewall scanning adds <1us overhead; semantic search adds <50us. Both are negligible
 - Use the stats command to identify bottlenecks:
   ```bash
   mcp-gateway stats --url http://127.0.0.1:39400
   ```
+  From 4.0.0 (unreleased) the underlying `gateway_get_stats` tool is admin-only and
+  the command sends no credential, so on an authenticated gateway call the tool with an
+  admin key instead.
 - Use tool profiles to identify slow or error-prone tools: check the web dashboard or `/ui/api/status`
