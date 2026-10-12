@@ -125,11 +125,11 @@ Source files live in `src/`. Each module is kept to 800 LOC or fewer.
 
 | Decision | Choice | Rationale |
 |----------|--------|-----------|
-| Language | Rust | Sub-10ms startup, <2ms routing, zero-cost abstractions |
+| Language | Rust | Single Rust binary, fast startup, zero-cost abstractions |
 | HTTP framework | axum | Tokio-native, tower middleware, streaming support |
 | Config format | YAML + figment | Human-readable, env override, dotenv loading |
 | Default port | 39400 | Above ephemeral range, unlikely to conflict |
-| Meta-MCP default | ON | Core value prop: ~89% token savings |
+| Meta-MCP default | ON | Core value: a compact discovery surface instead of every backend tool definition in the client's tool list |
 | Capability format | Custom YAML ("fulcrum") | Simpler than OpenAPI for single-endpoint definitions |
 | Cache | In-memory HashMap | Local proxy -- no Redis needed; bounded by max_entries |
 | Search ranking | TF-IDF + usage frequency | Semantic relevance with usage weighting, no ML overhead |

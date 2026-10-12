@@ -4,9 +4,11 @@
 [![Glama](https://glama.ai/mcp/servers/MikkoParkkola/mcp-gateway/badge)](https://glama.ai/mcp/servers/MikkoParkkola/mcp-gateway)
 [![Quality Score](https://glama.ai/mcp/servers/MikkoParkkola/mcp-gateway/badges/score.svg)](https://glama.ai/mcp/servers/MikkoParkkola/mcp-gateway)
 
-**Give your AI access to every tool it needs -- without burning your context window or building MCP servers.**
+**Connect unlimited MCP servers, tools and APIs to your AI at a fixed context cost.**
 
-MCP Gateway sits between your AI client and your tools. Instead of loading hundreds of tool definitions into every request, the AI sees a compact Meta-MCP surface (9 tools minimum, 11 in the README benchmark scenario, counted for an administrator) and discovers the right one on demand.
+MCP Gateway is a single self-hosted Rust binary between an AI client and its tools. It works as a Model Context Protocol proxy, an MCP server aggregator and an MCP protocol version bridge behind one endpoint. Connect as many MCP servers and REST APIs as you like. The client still sees a small fixed set of meta-tools (9 minimum, 11 in the README benchmark scenario, counted for an administrator) and finds backend tools on demand, so the tool list stays the same size when the catalog behind it grows.
+
+The arithmetic is the point. A tool definition costs roughly 150 tokens of context in every request, so 100 tools loaded up front cost about 15,000 tokens before the conversation starts, and the bill grows with every server you add. The gateway surface costs about 1,100 schema tokens on the first request whether it fronts ten tools or ten thousand. Those two numbers come from the script `benchmarks/token_savings.py --scenario readme` in the repository, and [Benchmarks](https://github.com/MikkoParkkola/mcp-gateway/blob/main/docs/BENCHMARKS.md) shows its working. What a completed task costs end to end is a separate measurement, covered in the FAQ below.
 
 ## Quick Links
 
@@ -53,6 +55,26 @@ MCP Gateway sits between your AI client and your tools. Instead of loading hundr
 - **OpenAPI import** -- `mcp-gateway cap import spec.yaml` to generate capabilities from OpenAPI specs.
 - **Glama.ai registry** -- TDQS quality score badge, author verification metadata.
 - **SEP-1821/1862** (opt-in) -- filtered `tools/list` and deferred `tools/resolve`.
+
+## Frequently asked questions
+
+**What is MCP Gateway?**
+A self-hosted gateway that puts many MCP servers and REST APIs behind one MCP endpoint. The client gets a small set of tools for finding and calling backend tools instead of every backend definition.
+
+**Is it an MCP proxy or an MCP server aggregator?**
+Both. It proxies MCP traffic to backend servers and aggregates their tools behind one endpoint.
+
+**Which MCP protocol versions does it support?**
+2026-07-28, 2025-11-25, 2025-06-18, 2025-03-26 and 2024-11-05. A client and a backend on different revisions can make ordinary tool calls through it. The bridge has limits: a 2026 backend's mid-call questions (`elicitation/create`, `sampling/createMessage`, `roots/list`) reach an older client, but an older backend's own mid-call requests are not relayed, and the relay runs only on calls the gateway dispatches itself, only for request types the client declared.
+
+**Does it save tokens?**
+It keeps backend tool definitions out of the client's tool list, at a fixed schema cost of about 1,100 tokens on the first request (modeled; `benchmarks/token_savings.py`). A completed task is a different measurement: a small live-agent benchmark found no completed-task token saving, because the extra search step costs tokens of its own. Both numbers, with the scripts and configuration behind them, are in [Benchmarks](https://github.com/MikkoParkkola/mcp-gateway/blob/main/docs/BENCHMARKS.md).
+
+**Which clients work with it?**
+Any client that speaks MCP over stdio or streamable HTTP. The setup wizard and `mcp-gateway setup export` write client configuration for Claude Code, Claude Desktop, Cursor, Zed, Continue.dev and Codex.
+
+**Is it free?**
+Free for personal and noncommercial use. See [License](#license).
 
 ## Resources
 
