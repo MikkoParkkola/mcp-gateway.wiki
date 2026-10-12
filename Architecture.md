@@ -108,7 +108,7 @@ Source files live in `src/`. Each module is kept to 800 LOC or fewer.
 
 1. Client sends `gateway_invoke` specifying server, tool, and arguments
 2. Gateway resolves the backend from the registry
-3. **Cache check**: if a cached response exists for this caller, return it immediately (4.0.0 (unreleased) keys the cache per caller and by protocol revision; see items 6 and 14 of the upgrade guide)
+3. **Cache check**: if the tool is declared read-only (`readOnlyHint: true` from its backend, or `read_only: true` on a capability) and a cached response exists for this caller, return it immediately. Any other tool always reaches its backend (4.0.0 (unreleased) keys the cache per caller and by protocol revision, and caches only read-only tools; see the upgrade guide)
 4. **Failsafe pipeline**: circuit breaker check, retry with backoff, rate limiter
 5. **Transport**: route to the backend via stdio / HTTP / SSE
 6. Response cached, invocation stats recorded, result returned to client

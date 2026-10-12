@@ -81,6 +81,8 @@ Supports: `{param}` (input params), `{env.VAR}` (environment variables), `{keych
 >   objects and arrays included. A top-level `additionalProperties: true` is honoured (item 31).
 > - `metadata.read_only: true` decides which identity-grant scope a call needs: `read` for a
 >   read-only capability, `execute` otherwise (item 13).
+> - Only a capability declared `metadata.read_only: true` is cached. An enabled `cache:` block on
+>   any other capability is ignored, with one warning at load.
 >
 > See the [4.0 upgrade guide](https://github.com/MikkoParkkola/mcp-gateway/blob/docs/ranking-1-release-line/docs/UPGRADING-4.0.md).
 
